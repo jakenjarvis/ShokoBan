@@ -70,6 +70,17 @@ const VISUAL_CASES: readonly VisualCaseSpec[] = [
 const MIN_TAP_DIMENSION_PX = 36;
 const VISUAL_SITE_ROOT = path.resolve(process.cwd(), 'visual-site');
 const LATEST_DIR = path.join(VISUAL_SITE_ROOT, 'latest');
+const CASES_DIR = path.join(LATEST_DIR, 'cases');
+
+const EMPTY_METRICS: LayoutMetrics = {
+  scrollWidth: 0,
+  clientWidth: 0,
+  horizontalOverflowPx: 0,
+  totalVisibleButtons: 0,
+  undersizedButtonCount: 0,
+  undersizedButtonSamples: [],
+  documentHasDarkClass: false,
+};
 
 function resolvePublicBaseUrl(): string | null {
   const raw = process.env.VISUAL_PAGES_BASE_URL?.trim();
@@ -86,8 +97,28 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;');
 }
 
-function writeManifestAndGallery(records: readonly ManifestCaseRecord[]): void {
-  fs.mkdirSync(LATEST_DIR, { recursive: true });
+function readAllPersistedRecords(): ManifestCaseRecord[] {
+  if (!fs.existsSync(CASES_DIR)) return [];
+  const order = new Map<string, number>(VISUAL_CASES.map((item, index) => [item.id, index]));
+  const records: ManifestCaseRecord[] = [];
+  for (const entry of fs.readdirSync(CASES_DIR)) {
+    if (!entry.endsWith('.json')) continue;
+    const raw = fs.readFileSync(path.join(CASES_DIR, entry), 'utf8');
+    records.push(JSON.parse(raw) as ManifestCaseRecord);
+  }
+  records.sort((a, b) => (order.get(a.id) ?? 999) - (order.get(b.id) ?? 999));
+  return records;
+}
+
+function persistRecordAndRebuildManifest(record: ManifestCaseRecord): void {
+  fs.mkdirSync(CASES_DIR, { recursive: true });
+  fs.writeFileSync(
+    path.join(CASES_DIR, `${record.id}.json`),
+    `${JSON.stringify(record, null, 2)}\n`,
+    'utf8',
+  );
+
+  const records = readAllPersistedRecords();
   fs.writeFileSync(path.join(VISUAL_SITE_ROOT, '.nojekyll'), '', 'utf8');
 
   const baseUrl = resolvePublicBaseUrl();
@@ -163,21 +194,13 @@ function writeManifestAndGallery(records: readonly ManifestCaseRecord[]): void {
 }
 
 test.describe('ShokoBan Visual Smoke Verification (Step 2 PoC)', () => {
-  const collectedRecords: ManifestCaseRecord[] = [];
-
-  test.beforeAll(() => {
-    fs.rmSync(VISUAL_SITE_ROOT, { recursive: true, force: true });
-    fs.mkdirSync(LATEST_DIR, { recursive: true });
-  });
-
-  test.afterAll(() => {
-    writeManifestAndGallery(collectedRecords);
-  });
-
   for (const spec of VISUAL_CASES) {
     test(spec.id, async ({ page }) => {
+      fs.mkdirSync(CASES_DIR, { recursive: true });
       const consoleErrors: string[] = [];
       const pageErrors: string[] = [];
+      const failures: string[] = [];
+      let metrics: LayoutMetrics = EMPTY_METRICS;
 
       page.on('console', (msg) => {
         if (msg.type() === 'error') {
@@ -188,97 +211,107 @@ test.describe('ShokoBan Visual Smoke Verification (Step 2 PoC)', () => {
         pageErrors.push(err.message);
       });
 
-      await page.setViewportSize(spec.viewport);
-      await page.goto(spec.route, { waitUntil: 'networkidle' });
-      await page.waitForSelector('h1', { state: 'visible' });
-
-      if (spec.theme === 'dark') {
-        const darkToggle = page.locator('button[aria-label*="ダークモード"]').first();
-        await expect(darkToggle).toBeVisible();
-        await darkToggle.click();
-        await expect
-          .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
-          .toBe(true);
-        await page.waitForTimeout(250);
-      } else {
-        await expect
-          .poll(async () => page.evaluate(() => document.documentElement.classList.contains('dark')))
-          .toBe(false);
-      }
-
-      const metrics = await page.evaluate((minTapPx) => {
-        const doc = document.documentElement;
-        const scrollWidth = doc.scrollWidth;
-        const clientWidth = doc.clientWidth;
-        const buttons = Array.from(document.querySelectorAll('button'));
-        const visibleButtons = buttons.filter((el) => {
-          const style = window.getComputedStyle(el);
-          if (style.display === 'none' || style.visibility === 'hidden') return false;
-          const rect = el.getBoundingClientRect();
-          return rect.width > 0 && rect.height > 0;
-        });
-        const undersized = visibleButtons.filter((el) => {
-          const rect = el.getBoundingClientRect();
-          return Math.min(rect.width, rect.height) < minTapPx;
-        });
-        const samples = undersized.slice(0, 8).map((el) => {
-          const rect = el.getBoundingClientRect();
-          const text = (el.getAttribute('aria-label') || el.textContent || '')
-            .replace(/\s+/g, ' ')
-            .trim()
-            .slice(0, 32);
-          return `${text || '(no-label)'} (${Math.round(rect.width)}x${Math.round(rect.height)}px)`;
-        });
-        return {
-          scrollWidth,
-          clientWidth,
-          horizontalOverflowPx: Math.max(0, scrollWidth - clientWidth),
-          totalVisibleButtons: visibleButtons.length,
-          undersizedButtonCount: undersized.length,
-          undersizedButtonSamples: samples,
-          documentHasDarkClass: doc.classList.contains('dark'),
-        };
-      }, MIN_TAP_DIMENSION_PX);
-
       const filename = `${spec.id}.png`;
       const screenshotPath = path.join(LATEST_DIR, filename);
-      await page.screenshot({ path: screenshotPath, fullPage: true });
 
-      const baseUrl = resolvePublicBaseUrl();
-      const relativePath = `latest/${filename}`;
-      const publicUrl = baseUrl ? `${baseUrl}/${relativePath}` : null;
+      try {
+        await page.setViewportSize(spec.viewport);
+        await page.goto(spec.route, { waitUntil: 'networkidle' });
+        await page.waitForSelector('h1', { state: 'visible' });
 
-      const failures: string[] = [];
-      if (metrics.horizontalOverflowPx > 1) {
-        failures.push(
-          `Horizontal overflow detected: scrollWidth=${metrics.scrollWidth} > clientWidth=${metrics.clientWidth}`,
-        );
-      }
-      if (consoleErrors.length > 0) {
-        failures.push(`Console errors: ${consoleErrors.join(' | ')}`);
-      }
-      if (pageErrors.length > 0) {
-        failures.push(`Page errors: ${pageErrors.join(' | ')}`);
-      }
-      if (spec.theme === 'dark' && !metrics.documentHasDarkClass) {
-        failures.push('Expected html.dark class to be active in dark mode');
-      }
+        if (spec.theme === 'dark') {
+          const darkToggle = page.locator('button[aria-label*="ダークモード"]').first();
+          const isVisible = await darkToggle.isVisible();
+          if (!isVisible) {
+            failures.push('Dark mode toggle button was not visible');
+          } else {
+            await darkToggle.click();
+            await page.waitForTimeout(400);
+          }
+        }
 
-      collectedRecords.push({
-        id: spec.id,
-        label: spec.label,
-        route: spec.route,
-        viewport: spec.viewport,
-        theme: spec.theme,
-        filename,
-        relativePath,
-        publicUrl,
-        passed: failures.length === 0,
-        consoleErrors,
-        pageErrors,
-        metrics,
-        failureReason: failures.length > 0 ? failures.join('; ') : null,
-      });
+        metrics = await page.evaluate((minTapPx) => {
+          const doc = document.documentElement;
+          const scrollWidth = doc.scrollWidth;
+          const clientWidth = doc.clientWidth;
+          const buttons = Array.from(document.querySelectorAll('button'));
+          const visibleButtons = buttons.filter((el) => {
+            const style = window.getComputedStyle(el);
+            if (style.display === 'none' || style.visibility === 'hidden') return false;
+            const rect = el.getBoundingClientRect();
+            return rect.width > 0 && rect.height > 0;
+          });
+          const undersized = visibleButtons.filter((el) => {
+            const rect = el.getBoundingClientRect();
+            return Math.min(rect.width, rect.height) < minTapPx;
+          });
+          const samples = undersized.slice(0, 8).map((el) => {
+            const rect = el.getBoundingClientRect();
+            const text = (el.getAttribute('aria-label') || el.textContent || '')
+              .replace(/\s+/g, ' ')
+              .trim()
+              .slice(0, 32);
+            return `${text || '(no-label)'} (${Math.round(rect.width)}x${Math.round(rect.height)}px)`;
+          });
+          return {
+            scrollWidth,
+            clientWidth,
+            horizontalOverflowPx: Math.max(0, scrollWidth - clientWidth),
+            totalVisibleButtons: visibleButtons.length,
+            undersizedButtonCount: undersized.length,
+            undersizedButtonSamples: samples,
+            documentHasDarkClass: doc.classList.contains('dark'),
+          };
+        }, MIN_TAP_DIMENSION_PX);
+
+        if (metrics.horizontalOverflowPx > 1) {
+          failures.push(
+            `Horizontal overflow detected: scrollWidth=${metrics.scrollWidth} > clientWidth=${metrics.clientWidth}`,
+          );
+        }
+        if (consoleErrors.length > 0) {
+          failures.push(`Console errors: ${consoleErrors.join(' | ')}`);
+        }
+        if (pageErrors.length > 0) {
+          failures.push(`Page errors: ${pageErrors.join(' | ')}`);
+        }
+        if (spec.theme === 'dark' && !metrics.documentHasDarkClass) {
+          failures.push('Expected html.dark class to be active after clicking dark mode toggle');
+        }
+        if (spec.theme === 'light' && metrics.documentHasDarkClass) {
+          failures.push('Expected html.dark class to be inactive in light mode');
+        }
+      } catch (error) {
+        failures.push(error instanceof Error ? error.message : String(error));
+      } finally {
+        try {
+          await page.screenshot({ path: screenshotPath, fullPage: true });
+        } catch (shotErr) {
+          failures.push(
+            `Screenshot capture failed: ${shotErr instanceof Error ? shotErr.message : String(shotErr)}`,
+          );
+        }
+
+        const baseUrl = resolvePublicBaseUrl();
+        const relativePath = `latest/${filename}`;
+        const publicUrl = baseUrl ? `${baseUrl}/${relativePath}` : null;
+
+        persistRecordAndRebuildManifest({
+          id: spec.id,
+          label: spec.label,
+          route: spec.route,
+          viewport: spec.viewport,
+          theme: spec.theme,
+          filename,
+          relativePath,
+          publicUrl,
+          passed: failures.length === 0,
+          consoleErrors,
+          pageErrors,
+          metrics,
+          failureReason: failures.length > 0 ? failures.join('; ') : null,
+        });
+      }
 
       expect(failures, failures.join('\n')).toEqual([]);
     });

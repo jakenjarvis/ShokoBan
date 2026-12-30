@@ -31,7 +31,9 @@ jobs:
       - name: Run Playwright visual smoke verification
         env:
           VISUAL_PAGES_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
-        run: npm run test:e2e:visual
+        run: |
+          rm -rf visual-site
+          npm run test:e2e:visual
       - name: Upload GitHub Pages artifact (even on visual failure)
         if: ${{ !cancelled() && hashFiles('visual-site/index.html') != '' }}
         uses: actions/upload-pages-artifact@v3
