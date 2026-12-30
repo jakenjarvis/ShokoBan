@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "InstanceConfig": {
+      "title": "InstanceConfig",
+      "description": "Owner-only lock configuration for hosted Firebase deployment (zero PII).",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the deployment owner."
+        },
+        "allowPublicSignup": {
+          "type": "boolean",
+          "description": "When false, only ownerUid may access this hosted Firebase instance."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when ownership was claimed."
+        }
+      },
+      "required": ["ownerUid", "allowPublicSignup", "createdAt"]
+    },
+    "EncryptedVaultChunk": {
+      "title": "EncryptedVaultChunk",
+      "description": "Zero-knowledge encrypted payload chunk stored under user global or case scope.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["global", "case"]
+        },
+        "caseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "chunkType": {
+          "type": "string",
+          "enum": ["vault-config", "global-masters", "case-index", "case-chunk"]
+        },
+        "revision": {
+          "type": "integer"
+        },
+        "suite": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "aadCanonical": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "saltBase64": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "aesIvBase64": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 64
+        },
+        "xchachaNonceBase64": {
+          "type": "string",
+          "minLength": 24,
+          "maxLength": 64
+        },
+        "ciphertextBase64": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 750000
+        },
+        "blockSize": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "scope",
+        "caseId",
+        "chunkType",
+        "revision",
+        "suite",
+        "aadCanonical",
+        "saltBase64",
+        "aesIvBase64",
+        "xchachaNonceBase64",
+        "ciphertextBase64",
+        "blockSize",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScopedE2eeShare": {
+      "title": "ScopedE2eeShare",
+      "description": "Ephemeral Share-Key encrypted snapshot shared with a lawyer or advisor (key kept only in URL #fragment).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "caseId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "permission": {
+          "type": "string",
+          "enum": ["view-only", "download-allowed"]
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "maxViews": {
+          "type": "integer"
+        },
+        "viewCount": {
+          "type": "integer"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "passcodeRequired": {
+          "type": "boolean"
+        },
+        "suite": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "aadCanonical": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 512
+        },
+        "saltBase64": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        },
+        "aesIvBase64": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 64
+        },
+        "xchachaNonceBase64": {
+          "type": "string",
+          "minLength": 24,
+          "maxLength": 64
+        },
+        "ciphertextBase64": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 750000
+        },
+        "blockSize": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastAccessedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "caseId",
+        "permission",
+        "revoked",
+        "maxViews",
+        "viewCount",
+        "expiresAt",
+        "passcodeRequired",
+        "suite",
+        "aadCanonical",
+        "saltBase64",
+        "aesIvBase64",
+        "xchachaNonceBase64",
+        "ciphertextBase64",
+        "blockSize",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/system/instanceConfig": {
+      "schema": { "$ref": "#/entities/InstanceConfig" },
+      "description": "Single-document owner lock claiming ownership on first deployment login."
+    },
+    "/users/{userId}/global/{chunkId}": {
+      "schema": { "$ref": "#/entities/EncryptedVaultChunk" },
+      "description": "User-owned GLK-encrypted global vault configuration and cross-case masters."
+    },
+    "/users/{userId}/cases/{caseId}/chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/EncryptedVaultChunk" },
+      "description": "Case-isolated CK-encrypted case index and chunked timelines, chats, transactions, and nodes."
+    },
+    "/shares/{shareId}": {
+      "schema": { "$ref": "#/entities/ScopedE2eeShare" },
+      "description": "Ephemeral SK-encrypted limited share links (list denied, monotonic +1 viewCount only)."
+    }
+  }
+}

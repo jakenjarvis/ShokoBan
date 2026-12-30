@@ -1,0 +1,8 @@
+{
+  "name": "証拠番（ShokoBan）",
+  "description": "証跡保全・時系列/人物/組織図/ノード整理・契約/お金の動き追跡・e-Gov法令参照・AI協働Markdown Canvas・紙印刷/mints提出・限定E2EE共有を一気通貫で行う、利用者所有型・超高強度ゼロナレッジ暗号化クロスプラットフォームPWAアプリ。",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

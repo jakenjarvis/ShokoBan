@@ -1,0 +1,230 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3: Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function instanceConfigPath() {
+      return /databases/$(database)/documents/system/instanceConfig;
+    }
+
+    function isAllowedTenant() {
+      return isVerifiedUser() && (
+        !exists(instanceConfigPath()) ||
+        get(instanceConfigPath()).data.allowPublicSignup == true ||
+        get(instanceConfigPath()).data.ownerUid == request.auth.uid
+      );
+    }
+
+    // Pillar 2: Validation Blueprints (Anti-Update-Gap)
+    function isValidInstanceConfig(data) {
+      return data.keys().hasAll(['ownerUid', 'allowPublicSignup', 'createdAt']) &&
+        data.keys().hasOnly(['ownerUid', 'allowPublicSignup', 'createdAt']) &&
+        isValidId(data.ownerUid) &&
+        data.ownerUid == request.auth.uid &&
+        data.allowPublicSignup is bool &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidVaultChunk(data, expectedUserId, expectedScope, expectedCaseId) {
+      return data.keys().hasAll([
+          'ownerId', 'scope', 'caseId', 'chunkType', 'revision', 'suite',
+          'aadCanonical', 'saltBase64', 'aesIvBase64', 'xchachaNonceBase64',
+          'ciphertextBase64', 'blockSize', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'scope', 'caseId', 'chunkType', 'revision', 'suite',
+          'aadCanonical', 'saltBase64', 'aesIvBase64', 'xchachaNonceBase64',
+          'ciphertextBase64', 'blockSize', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == expectedUserId &&
+        data.ownerId == request.auth.uid &&
+        data.scope is string && data.scope == expectedScope &&
+        isValidId(data.caseId) && data.caseId == expectedCaseId &&
+        data.chunkType is string && data.chunkType in ['vault-config', 'global-masters', 'case-index', 'case-chunk'] &&
+        data.revision is int && data.revision >= 1 &&
+        data.suite is string && data.suite.size() >= 1 && data.suite.size() <= 128 &&
+        data.aadCanonical is string && data.aadCanonical.size() >= 1 && data.aadCanonical.size() <= 512 &&
+        data.saltBase64 is string && data.saltBase64.size() >= 16 && data.saltBase64.size() <= 128 &&
+        data.aesIvBase64 is string && data.aesIvBase64.size() >= 12 && data.aesIvBase64.size() <= 64 &&
+        data.xchachaNonceBase64 is string && data.xchachaNonceBase64.size() >= 24 && data.xchachaNonceBase64.size() <= 64 &&
+        data.ciphertextBase64 is string && data.ciphertextBase64.size() >= 1 && data.ciphertextBase64.size() <= 750000 &&
+        data.blockSize is int && data.blockSize >= 64 && data.blockSize <= 65536 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidScopedShare(data) {
+      return data.keys().hasAll([
+          'ownerId', 'caseId', 'permission', 'revoked', 'maxViews', 'viewCount',
+          'expiresAt', 'passcodeRequired', 'suite', 'aadCanonical', 'saltBase64',
+          'aesIvBase64', 'xchachaNonceBase64', 'ciphertextBase64', 'blockSize', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'caseId', 'permission', 'revoked', 'maxViews', 'viewCount',
+          'expiresAt', 'passcodeRequired', 'suite', 'aadCanonical', 'saltBase64',
+          'aesIvBase64', 'xchachaNonceBase64', 'ciphertextBase64', 'blockSize', 'createdAt', 'lastAccessedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.caseId) &&
+        data.permission is string && data.permission in ['view-only', 'download-allowed'] &&
+        data.revoked is bool &&
+        data.maxViews is int && data.maxViews >= 1 && data.maxViews <= 1000 &&
+        data.viewCount is int && data.viewCount >= 0 && data.viewCount <= data.maxViews &&
+        data.expiresAt is timestamp &&
+        data.passcodeRequired is bool &&
+        data.suite is string && data.suite.size() >= 1 && data.suite.size() <= 128 &&
+        data.aadCanonical is string && data.aadCanonical.size() >= 1 && data.aadCanonical.size() <= 512 &&
+        data.saltBase64 is string && data.saltBase64.size() >= 16 && data.saltBase64.size() <= 128 &&
+        data.aesIvBase64 is string && data.aesIvBase64.size() >= 12 && data.aesIvBase64.size() <= 64 &&
+        data.xchachaNonceBase64 is string && data.xchachaNonceBase64.size() >= 24 && data.xchachaNonceBase64.size() <= 64 &&
+        data.ciphertextBase64 is string && data.ciphertextBase64.size() >= 1 && data.ciphertextBase64.size() <= 750000 &&
+        data.blockSize is int && data.blockSize >= 64 && data.blockSize <= 65536 &&
+        data.createdAt is timestamp &&
+        (!('lastAccessedAt' in data) || data.lastAccessedAt is timestamp);
+    }
+
+    // 1. Instance Owner Lock (Single Document, Zero PII)
+    match /system/instanceConfig {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isVerifiedUser() &&
+        !exists(instanceConfigPath()) &&
+        isValidInstanceConfig(incoming()) &&
+        incoming().createdAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidInstanceConfig(incoming()) &&
+        existing().ownerUid == request.auth.uid &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['allowPublicSignup']);
+      allow delete: if false;
+    }
+
+    // 2. User Global Encrypted Vault & Cross-Case Masters (GLK)
+    match /users/{userId}/global/{chunkId} {
+      allow get: if isValidId(userId) && isValidId(chunkId) &&
+        isAllowedTenant() && request.auth.uid == userId;
+      allow list: if isValidId(userId) &&
+        isAllowedTenant() && request.auth.uid == userId &&
+        resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(userId) && isValidId(chunkId) &&
+        isAllowedTenant() && request.auth.uid == userId &&
+        isValidVaultChunk(incoming(), userId, 'global', 'GLOBAL') &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(chunkId) &&
+        isAllowedTenant() && request.auth.uid == userId &&
+        isValidVaultChunk(incoming(), userId, 'global', 'GLOBAL') &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().scope == existing().scope &&
+        incoming().caseId == existing().caseId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().revision >= existing().revision &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'revision', 'suite', 'aadCanonical', 'saltBase64', 'aesIvBase64',
+          'xchachaNonceBase64', 'ciphertextBase64', 'blockSize', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(chunkId) &&
+        isAllowedTenant() && request.auth.uid == userId &&
+        existing().ownerId == request.auth.uid;
+    }
+
+    // 3. Case-Isolated Encrypted Chunks (Case Key)
+    match /users/{userId}/cases/{caseId}/chunks/{chunkId} {
+      allow get: if isValidId(userId) && isValidId(caseId) && isValidId(chunkId) &&
+        isAllowedTenant() && request.auth.uid == userId;
+      allow list: if isValidId(userId) && isValidId(caseId) &&
+        isAllowedTenant() && request.auth.uid == userId &&
+        resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(userId) && isValidId(caseId) && isValidId(chunkId) &&
+        isAllowedTenant() && request.auth.uid == userId &&
+        isValidVaultChunk(incoming(), userId, 'case', caseId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isValidId(caseId) && isValidId(chunkId) &&
+        isAllowedTenant() && request.auth.uid == userId &&
+        isValidVaultChunk(incoming(), userId, 'case', caseId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().scope == existing().scope &&
+        incoming().caseId == existing().caseId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().revision >= existing().revision &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'revision', 'suite', 'aadCanonical', 'saltBase64', 'aesIvBase64',
+          'xchachaNonceBase64', 'ciphertextBase64', 'blockSize', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isValidId(caseId) && isValidId(chunkId) &&
+        isAllowedTenant() && request.auth.uid == userId &&
+        existing().ownerId == request.auth.uid;
+    }
+
+    // 4. Scoped Ephemeral E2EE Shares (No list, Owner manage, Guest +1 monotonic viewCount)
+    match /shares/{shareId} {
+      allow list: if false;
+      allow get: if isValidId(shareId) && (
+        (isAllowedTenant() && resource.data.ownerId == request.auth.uid) ||
+        (resource.data.revoked == false &&
+         resource.data.viewCount < resource.data.maxViews &&
+         request.time < resource.data.expiresAt)
+      );
+      allow create: if isValidId(shareId) &&
+        isAllowedTenant() &&
+        isValidScopedShare(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().revoked == false &&
+        incoming().viewCount == 0 &&
+        incoming().expiresAt > request.time &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(shareId) && isValidScopedShare(incoming()) && (
+        // Action 1: Owner revokes share (terminal state)
+        (isAllowedTenant() &&
+         existing().ownerId == request.auth.uid &&
+         incoming().ownerId == existing().ownerId &&
+         incoming().caseId == existing().caseId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().revoked == true &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['revoked'])) ||
+        // Action 2: Invited guest increments viewCount strictly by +1 while active
+        (existing().revoked == false &&
+         existing().viewCount < existing().maxViews &&
+         request.time < existing().expiresAt &&
+         incoming().ownerId == existing().ownerId &&
+         incoming().caseId == existing().caseId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().viewCount == existing().viewCount + 1 &&
+         incoming().lastAccessedAt == request.time &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['viewCount', 'lastAccessedAt']))
+      );
+      allow delete: if isValidId(shareId) &&
+        isAllowedTenant() &&
+        existing().ownerId == request.auth.uid;
+    }
+  }
+}
