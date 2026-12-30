@@ -15,6 +15,7 @@ coverage/
 .vitest/
 playwright-report/
 test-results/
+visual-site/
 
 # AI Studio local artifacts & temporary uploads
 .aistudio/
