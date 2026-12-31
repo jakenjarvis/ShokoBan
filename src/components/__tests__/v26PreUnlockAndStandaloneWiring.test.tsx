@@ -589,4 +589,50 @@ describe('CHANGE-v2.6 統合・全5親コンテナ配線・横断機械スキャ
     expect(aiBtnSection).toContain('min-w-[44px]');
     expect(settingsBtnSection).toContain('min-w-[44px]');
   });
+
+  // --------------------------------------------------------------------------
+  // Phase 5 Red (Phase 10 Visual Verify NG Remand): WCAG / ARIA 5 欠陥回帰テスト
+  // --------------------------------------------------------------------------
+  it('[A11Y-V26-01] 実ブラウザ axe-core 検出 5 欠陥（コントラスト・label-content-name-mismatch・UiSheetTabBar ARIA 親子構造・19px モバイル視認性）を再発防止する', () => {
+    const landingSrc = read('src/components/LandingPage.tsx');
+    const helpSrc = read('src/components/HelpPage.tsx');
+    const shareSrc = read('src/components/ShareGuestViewer.tsx');
+    const sheetTabBarSrc = read('src/components/primitives/UiSheetTabBar.tsx');
+    const shellSrc = read('src/components/AppShell.tsx');
+    const topBarSrc = read('src/components/pure/StandaloneTopBar.tsx');
+
+    // 1. LandingPage footer disclaimer light-mode contrast (>= 4.5:1 on bg-slate-50)
+    expect(landingSrc).not.toContain(
+      'border-t border-slate-200 pt-4 text-[11px] leading-relaxed text-slate-500',
+    );
+    expect(landingSrc).toContain(
+      'border-t border-slate-200 pt-4 text-[11px] leading-relaxed text-slate-600 dark:border-slate-800 dark:text-slate-300',
+    );
+
+    // 2. ShareGuestViewer subtitle dark-mode contrast
+    expect(shareSrc).not.toContain('<p className="text-xs text-slate-500">');
+    expect(shareSrc).toContain('<p className="text-xs text-slate-600 dark:text-slate-300">');
+
+    // 3. WCAG 2.5.3 label-content-name-mismatch on StandaloneTopBar actions in LandingPage & HelpPage
+    expect(landingSrc).not.toContain(": '開始'");
+    expect(helpSrc).not.toContain(": '開始'");
+    expect(landingSrc).toContain(": '始める'");
+    expect(helpSrc).toContain(": '始める'");
+    // 19px mobile topbar preserves room for compact brand name by hiding secondary action icon below sm
+    expect(topBarSrc).toContain('hidden sm:inline-flex');
+
+    // 4. UiSheetTabBar: zero orphaned role="tab" without role="tablist" parent; uses aria-current="page"
+    expect(sheetTabBarSrc).not.toContain('role="tab"');
+    expect(sheetTabBarSrc).toContain("aria-current={isActive ? 'page' : undefined}");
+    expect(sheetTabBarSrc).toContain('triggerAriaLabel="シート追加メニューを開く"');
+
+    // 5. AppShell workspace & current-menu header buttons include visible text in ariaLabel
+    const workspaceBtnBlock = shellSrc.slice(
+      shellSrc.indexOf("if (spec.id === 'workspace')"),
+      shellSrc.indexOf("if (spec.id === 'workspace')") + 1600,
+    );
+    expect(workspaceBtnBlock).toContain('activeCaseDisplayTitle');
+    expect(workspaceBtnBlock).toMatch(/ariaLabel=\{`[^`]*activeCaseDisplayTitle[^`]*`\}/);
+    expect(workspaceBtnBlock).toMatch(/ariaLabel=\{`[^`]*currentNavItem\?\.label[^`]*`\}/);
+  });
 });

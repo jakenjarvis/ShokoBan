@@ -14,10 +14,10 @@
 - **current_phase**: `Phase 9: 自動検証`
 - **next_phase**: `Phase 10: 検収`
 - **recommended_next_model**: `models/gemini-4-neon`
-- **recommendation_reason**: `Phase 9 のローカル 4 ゲート（format:check / lint / test 134ファイル 2,065件 / build）および Playwright E2E 型検査がすべて通過したため、停止ゲート②-V としてユーザーの手動 Push と ShokoBan Visual Verify (Pages) 完了を待機中。完了後に GitHub Pages の最新 manifest.json および実 PNG 画像を取得・目視確認して Phase 10（検収）へ進む。`
+- **recommendation_reason**: `Phase 10 検収 NG 指摘 6 件（E2E 全 28 シナリオ完走化＋axe-core 実欠陥 5 件＋19px モバイル視認性）を Phase 5〜8 で修正し、Phase 9 全ローカル 4 ゲート（format:check / lint / test 134ファイル 2,066件 / build）を通過。停止ゲート②-V としてユーザー手動 Push と ShokoBan Visual Verify (Pages) 完了を待機中。`
 - **task_summary**: `CHANGE-v2.6（REQ-189〜REQ-193）: 未解錠テーマ/文字サイズ修正・モバイル横溢れ修正・画面/PDF/テスト BIZ UDPGothic 統一・実ブラウザ視覚品質検証スイート全面拡充・README画面ギャラリー導線`
 - **target_ssot_docs**: `["docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation.md", "docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation-ux-ui.md", "docs/SPECIFICATION.md", "docs/UX_UI_SPEC.md", "docs/TEST_DESIGN.md", "docs/REQUIREMENTS_CHECKLIST.md", "README.md"]`
-- **remand_notes**: `なし（Phase 9 ローカル自動検証全通過・停止ゲート②-V 待機中）`
+- **remand_notes**: `なし（Phase 10 NG 差戻修正完了・Phase 9 全通過・停止ゲート②-V 待機中）`
 
 ---
 

@@ -444,7 +444,7 @@ export const ShareGuestViewer: React.FC<ShareGuestViewerProps> = ({
               <ShieldCheck className="w-5 h-5 shrink-0 text-brand dark:text-sky-400" />
               <div className="min-w-0">
                 <h1 className="text-lg font-bold">証拠番 スコープ限定E2EE共有ビューア</h1>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-slate-600 dark:text-slate-300">
                   URLフラグメント鍵はサーバーへ送信されず、ブラウザ内のみで復号します
                 </p>
               </div>

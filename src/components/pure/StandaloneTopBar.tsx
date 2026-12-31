@@ -162,7 +162,13 @@ export function StandaloneTopBar({
               variant="ghost"
               size="sm"
               onClick={secondaryAction.onClick}
-              leadingIcon={secondaryAction.icon ?? undefined}
+              leadingIcon={
+                secondaryAction.icon ? (
+                  <span className="hidden sm:inline-flex shrink-0" aria-hidden="true">
+                    {secondaryAction.icon}
+                  </span>
+                ) : undefined
+              }
               ariaLabel={secondaryAction.ariaLabel}
               testId={`${testIdPrefix}-secondary-action`}
               className="min-h-[44px] min-w-[44px] whitespace-nowrap px-2 sm:px-3"

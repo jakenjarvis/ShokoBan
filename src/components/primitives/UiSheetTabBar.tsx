@@ -325,7 +325,7 @@ export function UiSheetTabBar({
           ];
 
           return (
-            // biome-ignore lint/a11y/noStaticElementInteractions: draggable tab group wrapper delegates keyboard/click focus to inner role="tab" button
+            // biome-ignore lint/a11y/noStaticElementInteractions: draggable sheet group wrapper delegates keyboard/click focus to inner navigation button
             <div
               key={sheet.id}
               draggable={!isRenaming}
@@ -359,8 +359,7 @@ export function UiSheetTabBar({
               ) : (
                 <button
                   type="button"
-                  role="tab"
-                  aria-selected={isActive}
+                  aria-current={isActive ? 'page' : undefined}
                   title={displayTitle}
                   onClick={() => onSelectSheet(sheet.id)}
                   onDoubleClick={() => beginRename(sheet.id, sheet.title)}
@@ -391,7 +390,7 @@ export function UiSheetTabBar({
         <div className="shrink-0 pl-0.5">
           <UiDropdownMenu
             triggerLabel="シート追加"
-            triggerAriaLabel="新しいシートを追加"
+            triggerAriaLabel="シート追加メニューを開く"
             triggerVariant="secondary"
             triggerSize="sm"
             triggerIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -419,7 +418,7 @@ export function UiSheetTabBar({
               const isActive = activePageViewId === tab.viewId;
               const displayTitle = formatSheetTitle(tab.title);
               return (
-                // biome-ignore lint/a11y/noStaticElementInteractions: draggable page tab wrapper delegates keyboard/click focus to inner role="tab" button
+                // biome-ignore lint/a11y/noStaticElementInteractions: draggable page tab wrapper delegates keyboard/click focus to inner navigation button
                 <div
                   key={tab.viewId}
                   draggable
@@ -436,8 +435,7 @@ export function UiSheetTabBar({
                 >
                   <button
                     type="button"
-                    role="tab"
-                    aria-selected={isActive}
+                    aria-current={isActive ? 'page' : undefined}
                     title={displayTitle}
                     onClick={() => onSelectPageTab(tab.viewId)}
                     className="flex min-h-[44px] max-w-[180px] items-center gap-1.5 pl-2.5 pr-1 text-left text-xs font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/60"

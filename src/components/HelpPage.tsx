@@ -165,13 +165,13 @@ export const HelpPage: React.FC<HelpPageProps> = ({
             returnToPage !== 'app'
               ? {
                   label: isUnlocked
-                    ? 'ワークスペースへ'
+                    ? '作業画面へ'
                     : hasExistingVault
                       ? '金庫を解錠'
                       : '今すぐ始める',
-                  compactLabel: isUnlocked ? '作業画面' : hasExistingVault ? '解錠' : '開始',
+                  compactLabel: isUnlocked ? '作業画面' : hasExistingVault ? '解錠' : '始める',
                   ariaLabel: isUnlocked
-                    ? 'ワークスペースへ移動'
+                    ? '作業画面へ移動'
                     : hasExistingVault
                       ? '金庫を解錠'
                       : '今すぐ始める',

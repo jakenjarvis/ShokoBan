@@ -534,11 +534,11 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           }}
           primaryAction={{
             label: isUnlocked
-              ? 'ワークスペースへ'
+              ? 'ワークスペースに戻る'
               : hasExistingVault
                 ? '金庫を解錠'
                 : '今すぐ始める',
-            compactLabel: isUnlocked ? '作業画面' : hasExistingVault ? '解錠' : '開始',
+            compactLabel: isUnlocked ? '戻る' : hasExistingVault ? '解錠' : '始める',
             ariaLabel: primaryCtaLabel,
             onClick: onStartApp,
             icon: null,
@@ -820,7 +820,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </button>
             </div>
           </div>
-          <p className="border-t border-slate-200 pt-4 text-[11px] leading-relaxed text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          <p className="border-t border-slate-200 pt-4 text-[11px] leading-relaxed text-slate-600 dark:border-slate-800 dark:text-slate-300">
             ※
             本アプリは利用者ご自身の責任で事実関係・証拠資料・計算表を整理するための自己管理ツールであり、弁護士法第72条に基づく法律相談・法的鑑定・訴訟代理を行うものではありません。個別の法的判断は必ず弁護士・司法書士または管轄裁判所へご確認ください。
           </p>

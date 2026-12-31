@@ -1342,7 +1342,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       variant={isOpen ? 'accent' : 'secondary'}
                       size="sm"
                       active={isOpen}
-                      ariaLabel={spec.ariaLabel}
+                      ariaLabel={`${activeCaseDisplayTitle ?? '未選択'} — ${spec.ariaLabel}`}
                       ariaExpanded={isOpen}
                       title={activeCaseDisplayTitle ?? spec.title}
                       onClick={() => handleHeaderMenuOpenChange('workspace', !isOpen)}
@@ -1359,7 +1359,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     variant={isOpen ? 'accent' : 'ghost'}
                     size="sm"
                     active={isOpen}
-                    ariaLabel={spec.ariaLabel}
+                    ariaLabel={`${currentNavItem?.label ?? 'メニュー'} — ${spec.ariaLabel}`}
                     ariaExpanded={isOpen}
                     title={currentNavItem?.label ?? spec.title}
                     onClick={() => handleHeaderMenuOpenChange('current-menu', !isOpen)}

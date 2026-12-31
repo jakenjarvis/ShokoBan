@@ -407,7 +407,7 @@ test.describe('Category A: Standalone Screens', () => {
 // ============================================================================
 // Categories B, C, D: Unlocked Workspace, Overlays, Privacy & Stress (18 scenarios)
 // ============================================================================
-test.describe.serial('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', () => {
+test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', () => {
   let sharedContext: BrowserContext;
   let sharedPage: Page;
   let demoSeeded = false;
