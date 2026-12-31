@@ -53,8 +53,8 @@ describe('v1.9 テーマ連動・CSS @layer・純粋 UI 隔離・静的規約ガ
     const files = fs
       .readdirSync(pureDir)
       .filter((name) => name.endsWith('.tsx') && !name.endsWith('.test.tsx'));
-    // v1.9 の 11 部品 + v2.0 の U-12 / U-13 + v2.1 の U-14 + v2.4 の U-15 / U-16
-    expect(files.length).toBe(16);
+    // v1.9 の 11 部品 + v2.0 の U-12 / U-13 + v2.1 の U-14 + v2.4 の U-15 / U-16 + v2.6 の U-28
+    expect(files.length).toBe(17);
 
     for (const fileName of files) {
       const content = fs.readFileSync(path.join(pureDir, fileName), 'utf8');

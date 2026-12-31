@@ -1,7 +1,9 @@
 import { Download, Eye, FileKey2, KeyRound, Lock, ShieldCheck } from 'lucide-react';
 import type React from 'react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import appCrestImg from '../assets/images/shokoban_app_icon_1796983560510.jpg';
 import { base64Codec } from '../domain/common/base64';
+import type { DisplayFontSizeKey } from '../domain/config/vaultConfigPolicy.contract';
 import type { CascadeEnvelope } from '../domain/contracts';
 import { CANONICAL_CIPHER_SUITE_VERSION, CIPHER_SUITE_VERSION } from '../domain/contracts';
 import { cascadeAeadCipher } from '../domain/crypto/cascadeAeadCipher';
@@ -20,6 +22,7 @@ import {
 } from '../store/runtime/uiAdapterBridge';
 import { vaultKeyLifecycleService } from '../store/services/vaultKeyLifecycleService';
 import { HumanFirstEntityTitle } from './pure/HumanFirstEntityTitle';
+import { StandaloneTopBar } from './pure/StandaloneTopBar';
 
 const guestShareFirebaseGateway = createFirebaseVaultGateway({
   sdk: createBrowserFirebaseSdkPort(),
@@ -99,11 +102,29 @@ interface PreparedAttachmentPreview {
   readonly textContent: string | null;
 }
 
-export const ShareGuestViewer: React.FC<{ shareId: string | null; onExit: () => void }> = ({
+export interface ShareGuestViewerProps {
+  readonly shareId: string | null;
+  readonly onExit: () => void;
+  readonly embeddedInUnifiedShell?: boolean;
+  readonly darkMode: boolean;
+  readonly fontSize: DisplayFontSizeKey;
+  readonly onToggleDarkMode: () => void;
+  readonly onChangeFontSize: (nextFontSize: DisplayFontSizeKey) => void;
+}
+
+export const ShareGuestViewer: React.FC<ShareGuestViewerProps> = ({
   shareId,
   onExit,
+  embeddedInUnifiedShell = false,
+  darkMode,
+  fontSize,
+  onToggleDarkMode,
+  onChangeFontSize,
 }) => {
   const [initialHashKey] = useState<string>(() => {
+    if (typeof window === 'undefined') {
+      return '';
+    }
     const m = /^#key=(.+)$/.exec(window.location.hash);
     return m ? decodeURIComponent(m[1]) : '';
   });
@@ -387,306 +408,338 @@ export const ShareGuestViewer: React.FC<{ shareId: string | null; onExit: () => 
   const isViewOnly = !effectiveCapabilities.canDownloadAttachments;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-8">
-      <div className="max-w-4xl mx-auto space-y-6">
-        <header className="flex items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
-          <div className="flex items-center gap-2.5">
-            <ShieldCheck className="w-5 h-5 text-brand dark:text-sky-400" />
-            <div>
-              <h1 className="text-lg font-bold">証拠番 スコープ限定E2EE共有ビューア</h1>
-              <p className="text-xs text-slate-500">
-                URLフラグメント鍵はサーバーへ送信されず、ブラウザ内のみで復号します
-              </p>
+    <div
+      className={`${
+        embeddedInUnifiedShell ? 'min-h-full' : 'min-h-screen'
+      } bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 flex flex-col`}
+    >
+      {!embeddedInUnifiedShell && (
+        <StandaloneTopBar
+          brandTitleFull="証拠番（ShokoBan）"
+          brandTitleCompact="証拠番"
+          brandIconSrc={appCrestImg}
+          brandIconAlt="証拠番"
+          onBrandClick={onExit}
+          sectionLabel="限定E2EE共有ビューア"
+          darkMode={darkMode}
+          fontSize={fontSize}
+          onToggleDarkMode={onToggleDarkMode}
+          onChangeFontSize={onChangeFontSize}
+          secondaryAction={{
+            label: '金庫画面へ戻る',
+            compactLabel: '戻る',
+            ariaLabel: '金庫画面へ戻る',
+            onClick: onExit,
+            icon: null,
+          }}
+          primaryAction={null}
+          testIdPrefix="share-guest-topbar"
+        />
+      )}
+
+      <main className="flex-1 p-4 sm:p-8">
+        <div className="max-w-4xl mx-auto space-y-6">
+          <section className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <ShieldCheck className="w-5 h-5 shrink-0 text-brand dark:text-sky-400" />
+              <div className="min-w-0">
+                <h1 className="text-lg font-bold">証拠番 スコープ限定E2EE共有ビューア</h1>
+                <p className="text-xs text-slate-500">
+                  URLフラグメント鍵はサーバーへ送信されず、ブラウザ内のみで復号します
+                </p>
+              </div>
             </div>
-          </div>
-          <button
-            type="button"
-            onClick={onExit}
-            className="min-h-[44px] px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
-          >
-            金庫画面へ戻る
-          </button>
-        </header>
-
-        {!decrypted ? (
-          <form
-            onSubmit={handleManualDecrypt}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4"
-          >
-            {errorMsg && (
-              <div className="p-3 rounded-lg border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-xs text-red-800 dark:text-red-200">
-                {errorMsg}
-              </div>
+            {embeddedInUnifiedShell && (
+              <button
+                type="button"
+                onClick={onExit}
+                className="min-h-[44px] px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 text-xs font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                金庫画面へ戻る
+              </button>
             )}
+          </section>
 
-            {passcodeRequired && (
-              <div className="p-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200">
-                この共有パッケージは二要素暗号化（共有鍵＋別経路パスコード）で保護されています。発信者から別経路で受け取ったパスコードを入力して復号してください。
-              </div>
-            )}
+          {!decrypted ? (
+            <form
+              onSubmit={handleManualDecrypt}
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4"
+            >
+              {errorMsg && (
+                <div className="p-3 rounded-lg border border-red-300 dark:border-red-900 bg-red-50 dark:bg-red-950/40 text-xs text-red-800 dark:text-red-200">
+                  {errorMsg}
+                </div>
+              )}
 
-            {!shareId && (
+              {passcodeRequired && (
+                <div className="p-3 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-xs text-amber-900 dark:text-amber-200">
+                  この共有パッケージは二要素暗号化（共有鍵＋別経路パスコード）で保護されています。発信者から別経路で受け取ったパスコードを入力して復号してください。
+                </div>
+              )}
+
+              {!shareId && (
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="offline-html-input"
+                    className="block text-sm font-medium flex items-center gap-2"
+                  >
+                    <FileKey2 className="w-4 h-4" />
+                    オフライン暗号化共有ファイル（.html / ZIP内の .json）
+                  </label>
+                  <input
+                    id="offline-html-input"
+                    type="file"
+                    accept=".html,.htm,.json"
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) void handleOfflineHtmlFile(f);
+                    }}
+                    className="block w-full text-xs"
+                  />
+                </div>
+              )}
+
               <div className="space-y-1.5">
                 <label
-                  htmlFor="offline-html-input"
+                  htmlFor="share-key-input"
                   className="block text-sm font-medium flex items-center gap-2"
                 >
-                  <FileKey2 className="w-4 h-4" />
-                  オフライン暗号化共有ファイル（.html / ZIP内の .json）
+                  <Lock className="w-4 h-4" />
+                  共有復号鍵（24語フレーズ または SKB-...）
                 </label>
                 <input
-                  id="offline-html-input"
-                  type="file"
-                  accept=".html,.htm,.json"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void handleOfflineHtmlFile(f);
-                  }}
-                  className="block w-full text-xs"
+                  id="share-key-input"
+                  type="text"
+                  required
+                  value={shareKeyInput}
+                  onChange={(e) => setShareKeyInput(e.target.value)}
+                  placeholder="別経路で受け取った共有鍵を入力"
+                  className="w-full min-h-[44px] px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-xs"
                 />
               </div>
-            )}
 
-            <div className="space-y-1.5">
-              <label
-                htmlFor="share-key-input"
-                className="block text-sm font-medium flex items-center gap-2"
-              >
-                <Lock className="w-4 h-4" />
-                共有復号鍵（24語フレーズ または SKB-...）
-              </label>
-              <input
-                id="share-key-input"
-                type="text"
-                required
-                value={shareKeyInput}
-                onChange={(e) => setShareKeyInput(e.target.value)}
-                placeholder="別経路で受け取った共有鍵を入力"
-                className="w-full min-h-[44px] px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-xs"
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="share-passcode-input"
-                className="block text-sm font-medium flex items-center gap-2"
-              >
-                <KeyRound className="w-4 h-4" />
-                別経路パスコード（{passcodeRequired ? '必須' : '設定時のみ入力'}）
-              </label>
-              <input
-                id="share-passcode-input"
-                type="password"
-                required={passcodeRequired}
-                value={passcodeInput}
-                onChange={(e) => setPasscodeInput(e.target.value)}
-                placeholder={
-                  passcodeRequired
-                    ? '別経路で受け取ったパスコードを入力'
-                    : 'パスコードが設定されている場合のみ入力'
-                }
-                className="w-full min-h-[44px] px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loading || (!shareId && !offlineEnvelope)}
-              className="min-h-[44px] px-5 rounded-lg bg-brand text-white text-sm font-semibold hover:bg-brand-hover disabled:opacity-50"
-            >
-              {loading ? 'ブラウザ内で復号中...' : '共有パッケージを復号して閲覧'}
-            </button>
-          </form>
-        ) : (
-          <div className={`space-y-6 ${isViewOnly ? 'select-none' : ''}`}>
-            {(decrypted.watermarkText || effectiveCapabilities.requireWatermarkOverlay) && (
-              <div className="px-4 py-2.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 text-xs font-mono text-amber-950 dark:text-amber-100 select-none flex flex-wrap items-center justify-between gap-2">
-                <span>
-                  閲覧透かし: {decrypted.watermarkText || '閲覧限定共有（複製・再配布禁止）'}
-                </span>
-                <span className="font-semibold">
-                  権限: {isViewOnly ? '閲覧のみ（DL禁止）' : '閲覧およびダウンロード許可'}
-                </span>
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="share-passcode-input"
+                  className="block text-sm font-medium flex items-center gap-2"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  別経路パスコード（{passcodeRequired ? '必須' : '設定時のみ入力'}）
+                </label>
+                <input
+                  id="share-passcode-input"
+                  type="password"
+                  required={passcodeRequired}
+                  value={passcodeInput}
+                  onChange={(e) => setPasscodeInput(e.target.value)}
+                  placeholder={
+                    passcodeRequired
+                      ? '別経路で受け取ったパスコードを入力'
+                      : 'パスコードが設定されている場合のみ入力'
+                  }
+                  className="w-full min-h-[44px] px-3.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                />
               </div>
-            )}
 
-            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-2">
-              <div className="text-xs text-slate-500 font-mono">
-                出力立場: {decrypted.position} · 権限:{' '}
-                {isViewOnly ? 'view-only（閲覧限定）' : 'download-allowed（DL許可）'} · 生成日時:{' '}
-                {decrypted.exportedAtIso.slice(0, 19).replace('T', ' ')} UTC
-              </div>
-              <h2 className="text-xl font-bold">{decrypted.title}</h2>
-              {decrypted.summary && (
-                <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
-                  {decrypted.summary}
-                </p>
-              )}
-            </section>
-
-            {/* Wave 6 (REQ-077): Safe E2EE Evidence Attachment Previews & Permission Enforcement */}
-            {preparedAttachments.length > 0 && (
-              <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-bold flex items-center gap-1.5">
-                    <Eye className="w-4 h-4 text-brand dark:text-sky-400" />
-                    <span>添付証跡プレビュー（{preparedAttachments.length}件）</span>
-                  </h3>
-                  <span className="text-[11px] text-slate-500">
-                    {isViewOnly
-                      ? '閲覧限定モード：右クリック・選択・ダウンロードボタンを無効化しています'
-                      : 'ダウンロード許可モード：各証跡を検証済みSHA-256付きで保存できます'}
+              <button
+                type="submit"
+                disabled={loading || (!shareId && !offlineEnvelope)}
+                className="min-h-[44px] px-5 rounded-lg bg-brand text-white text-sm font-semibold hover:bg-brand-hover disabled:opacity-50"
+              >
+                {loading ? 'ブラウザ内で復号中...' : '共有パッケージを復号して閲覧'}
+              </button>
+            </form>
+          ) : (
+            <div className={`space-y-6 ${isViewOnly ? 'select-none' : ''}`}>
+              {(decrypted.watermarkText || effectiveCapabilities.requireWatermarkOverlay) && (
+                <div className="px-4 py-2.5 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50/90 dark:bg-amber-950/40 text-xs font-mono text-amber-950 dark:text-amber-100 select-none flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    閲覧透かし: {decrypted.watermarkText || '閲覧限定共有（複製・再配布禁止）'}
+                  </span>
+                  <span className="font-semibold">
+                    権限: {isViewOnly ? '閲覧のみ（DL禁止）' : '閲覧およびダウンロード許可'}
                   </span>
                 </div>
+              )}
 
-                <div className="space-y-4">
-                  {preparedAttachments.map((item) => {
-                    const { attachment, bytes, objectUrl, textContent } = item;
-                    return (
-                      <div
-                        key={attachment.evidenceId}
-                        className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <div className="space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <HumanFirstEntityTitle
-                                title={attachment.title}
-                                kindLabel="添付証跡"
-                                entityId={attachment.evidenceId}
-                                displayMode="inline"
-                                showSubtleId={true}
-                              />
-                              {attachment.redactedForShare && (
-                                <span className="text-[11px] font-mono text-amber-800 dark:text-amber-300">
-                                  [黒塗り焼込済]
-                                </span>
-                              )}
-                            </div>
-                            <div className="font-mono text-[11px] text-slate-500">
-                              {attachment.fileName} · {attachment.mimeType} ·{' '}
-                              {(attachment.byteSize / 1024).toFixed(1)} KB · SHA-256:{' '}
-                              {attachment.sha256.slice(0, 16)}…
-                            </div>
-                          </div>
-
-                          {effectiveCapabilities.canDownloadAttachments && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                triggerBrowserDownload(
-                                  bytes,
-                                  sanitizeDownloadFileName(attachment.fileName),
-                                  attachment.mimeType,
-                                )
-                              }
-                              className="min-h-[44px] px-3.5 rounded-lg border border-brand text-brand dark:border-sky-400 dark:text-sky-300 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-sky-50 dark:hover:bg-sky-950/40"
-                            >
-                              <Download className="w-3.5 h-3.5" /> 証跡をダウンロード
-                            </button>
-                          )}
-                        </div>
-
-                        {attachment.mimeType.startsWith('image/') && objectUrl && (
-                          <div className="relative rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2">
-                            <img
-                              src={objectUrl}
-                              alt={attachment.title}
-                              draggable={false}
-                              className="max-h-96 mx-auto object-contain"
-                            />
-                          </div>
-                        )}
-
-                        {attachment.mimeType === 'application/pdf' && objectUrl && (
-                          <iframe
-                            title={`添付PDF ${attachment.evidenceId}`}
-                            src={isViewOnly ? `${objectUrl}#toolbar=0&navpanes=0` : objectUrl}
-                            className="w-full h-96 rounded border border-slate-200 dark:border-slate-800"
-                          />
-                        )}
-
-                        {attachment.mimeType === 'text/plain' && textContent !== null && (
-                          <pre className="p-3 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 font-mono text-xs whitespace-pre-wrap max-h-72 overflow-y-auto">
-                            {textContent}
-                          </pre>
-                        )}
-                      </div>
-                    );
-                  })}
+              <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-2">
+                <div className="text-xs text-slate-500 font-mono">
+                  出力立場: {decrypted.position} · 権限:{' '}
+                  {isViewOnly ? 'view-only（閲覧限定）' : 'download-allowed（DL許可）'} · 生成日時:{' '}
+                  {decrypted.exportedAtIso.slice(0, 19).replace('T', ' ')} UTC
                 </div>
+                <h2 className="text-xl font-bold">{decrypted.title}</h2>
+                {decrypted.summary && (
+                  <p className="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap">
+                    {decrypted.summary}
+                  </p>
+                )}
               </section>
-            )}
 
-            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-3">
-              <h3 className="text-sm font-bold">証跡一覧（{decrypted.evidences.length}件）</h3>
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-                {decrypted.evidences.map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
-                  >
-                    <HumanFirstEntityTitle
-                      title={ev.title}
-                      kindLabel="原本証跡"
-                      entityId={ev.id}
-                      displayMode="inline"
-                      showSubtleId={true}
-                    />
-                    <span className="font-mono text-slate-500">
-                      SHA-256: {ev.sha256.slice(0, 20)}...
+              {/* Wave 6 (REQ-077): Safe E2EE Evidence Attachment Previews & Permission Enforcement */}
+              {preparedAttachments.length > 0 && (
+                <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-bold flex items-center gap-1.5">
+                      <Eye className="w-4 h-4 text-brand dark:text-sky-400" />
+                      <span>添付証跡プレビュー（{preparedAttachments.length}件）</span>
+                    </h3>
+                    <span className="text-[11px] text-slate-500">
+                      {isViewOnly
+                        ? '閲覧限定モード：右クリック・選択・ダウンロードボタンを無効化しています'
+                        : 'ダウンロード許可モード：各証跡を検証済みSHA-256付きで保存できます'}
                     </span>
                   </div>
-                ))}
-              </div>
-            </section>
 
-            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-3">
-              <h3 className="text-sm font-bold">時系列（{decrypted.timelineEvents.length}件）</h3>
-              <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-                {decrypted.timelineEvents.map((ev) => (
-                  <div key={ev.id} className="py-2.5 space-y-1">
-                    <div className="font-mono text-[11px] text-slate-500">
-                      {ev.occurredAt || '日時不明'}
+                  <div className="space-y-4">
+                    {preparedAttachments.map((item) => {
+                      const { attachment, bytes, objectUrl, textContent } = item;
+                      return (
+                        <div
+                          key={attachment.evidenceId}
+                          className="rounded-lg border border-slate-200 dark:border-slate-800 p-4 space-y-3"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <HumanFirstEntityTitle
+                                  title={attachment.title}
+                                  kindLabel="添付証跡"
+                                  entityId={attachment.evidenceId}
+                                  displayMode="inline"
+                                  showSubtleId={true}
+                                />
+                                {attachment.redactedForShare && (
+                                  <span className="text-[11px] font-mono text-amber-800 dark:text-amber-300">
+                                    [黒塗り焼込済]
+                                  </span>
+                                )}
+                              </div>
+                              <div className="font-mono text-[11px] text-slate-500">
+                                {attachment.fileName} · {attachment.mimeType} ·{' '}
+                                {(attachment.byteSize / 1024).toFixed(1)} KB · SHA-256:{' '}
+                                {attachment.sha256.slice(0, 16)}…
+                              </div>
+                            </div>
+
+                            {effectiveCapabilities.canDownloadAttachments && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  triggerBrowserDownload(
+                                    bytes,
+                                    sanitizeDownloadFileName(attachment.fileName),
+                                    attachment.mimeType,
+                                  )
+                                }
+                                className="min-h-[44px] px-3.5 rounded-lg border border-brand text-brand dark:border-sky-400 dark:text-sky-300 text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-sky-50 dark:hover:bg-sky-950/40"
+                              >
+                                <Download className="w-3.5 h-3.5" /> 証跡をダウンロード
+                              </button>
+                            )}
+                          </div>
+
+                          {attachment.mimeType.startsWith('image/') && objectUrl && (
+                            <div className="relative rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-2">
+                              <img
+                                src={objectUrl}
+                                alt={attachment.title}
+                                draggable={false}
+                                className="max-h-96 mx-auto object-contain"
+                              />
+                            </div>
+                          )}
+
+                          {attachment.mimeType === 'application/pdf' && objectUrl && (
+                            <iframe
+                              title={`添付PDF ${attachment.evidenceId}`}
+                              src={isViewOnly ? `${objectUrl}#toolbar=0&navpanes=0` : objectUrl}
+                              className="w-full h-96 rounded border border-slate-200 dark:border-slate-800"
+                            />
+                          )}
+
+                          {attachment.mimeType === 'text/plain' && textContent !== null && (
+                            <pre className="p-3 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 font-mono text-xs whitespace-pre-wrap max-h-72 overflow-y-auto">
+                              {textContent}
+                            </pre>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-3">
+                <h3 className="text-sm font-bold">証跡一覧（{decrypted.evidences.length}件）</h3>
+                <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                  {decrypted.evidences.map((ev) => (
+                    <div
+                      key={ev.id}
+                      className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
+                      <HumanFirstEntityTitle
+                        title={ev.title}
+                        kindLabel="原本証跡"
+                        entityId={ev.id}
+                        displayMode="inline"
+                        showSubtleId={true}
+                      />
+                      <span className="font-mono text-slate-500">
+                        SHA-256: {ev.sha256.slice(0, 20)}...
+                      </span>
                     </div>
-                    <HumanFirstEntityTitle
-                      title={ev.title}
-                      kindLabel="出来事"
-                      entityId={ev.id}
-                      displayMode="inline"
-                      showSubtleId={true}
-                    />
-                    <p className="text-slate-600 dark:text-slate-400 whitespace-pre-wrap">
-                      {ev.description}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            {decrypted.lawRefs.length > 0 && (
-              <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-2 text-xs">
-                <h3 className="text-sm font-bold">参照法令</h3>
-                {decrypted.lawRefs.map((l) => (
-                  <div
-                    key={l.id}
-                    className="py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-b-0 flex flex-wrap items-center gap-2"
-                  >
-                    <HumanFirstEntityTitle
-                      title={`${l.lawTitle} ${l.articleNum}`}
-                      kindLabel="法令"
-                      entityId={l.id}
-                      displayMode="inline"
-                      showSubtleId={true}
-                    />
-                    <span className="text-slate-500">（{l.attribution}）</span>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </section>
-            )}
-          </div>
-        )}
-      </div>
+
+              <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-3">
+                <h3 className="text-sm font-bold">時系列（{decrypted.timelineEvents.length}件）</h3>
+                <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                  {decrypted.timelineEvents.map((ev) => (
+                    <div key={ev.id} className="py-2.5 space-y-1">
+                      <div className="font-mono text-[11px] text-slate-500">
+                        {ev.occurredAt || '日時不明'}
+                      </div>
+                      <HumanFirstEntityTitle
+                        title={ev.title}
+                        kindLabel="出来事"
+                        entityId={ev.id}
+                        displayMode="inline"
+                        showSubtleId={true}
+                      />
+                      <p className="text-slate-600 dark:text-slate-400 whitespace-pre-wrap">
+                        {ev.description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </section>
+
+              {decrypted.lawRefs.length > 0 && (
+                <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 space-y-2 text-xs">
+                  <h3 className="text-sm font-bold">参照法令</h3>
+                  {decrypted.lawRefs.map((l) => (
+                    <div
+                      key={l.id}
+                      className="py-1.5 border-b border-slate-100 dark:border-slate-800 last:border-b-0 flex flex-wrap items-center gap-2"
+                    >
+                      <HumanFirstEntityTitle
+                        title={`${l.lawTitle} ${l.articleNum}`}
+                        kindLabel="法令"
+                        entityId={l.id}
+                        displayMode="inline"
+                        showSubtleId={true}
+                      />
+                      <span className="text-slate-500">（{l.attribution}）</span>
+                    </div>
+                  ))}
+                </section>
+              )}
+            </div>
+          )}
+        </div>
+      </main>
     </div>
   );
 };

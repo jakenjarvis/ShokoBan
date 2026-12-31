@@ -10,6 +10,7 @@ import type React from 'react';
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { DriveQuotaInfo } from '../adapters/contracts';
 import { createBrowserFirebaseSdkPort } from '../adapters/firebase/browserFirebaseSdkPort';
+import { browserDisplayPreferenceStore } from '../adapters/storage/browserDisplayPreferenceStore';
 import type { OperationMode as CanonicalOperationMode } from '../domain/common/contracts';
 import type { OperationMode, Result } from '../domain/contracts';
 import type { UnlockedKeyRing } from '../domain/crypto/keyHierarchyEngine.contract';
@@ -23,6 +24,7 @@ import type {
   VaultKeyHeader,
 } from './contracts';
 import { createVaultOrchestratorRuntime } from './runtime/vaultOrchestratorRuntime';
+import { buildInitialGlobalPayloadWithDisplayPrefs } from './services/displayPreferenceLifecycle';
 import { useAiLegalSlice } from './slices/useAiLegalSlice';
 import { useAnalysisLedgerSlice } from './slices/useAnalysisLedgerSlice';
 import { useSessionSlice } from './slices/useSessionSlice';
@@ -34,7 +36,6 @@ import {
   type ByoOAuthPendingSession,
   type CloudMigrationSummary,
   type ConfirmDialogRequest,
-  createInitialGlobalPayload,
   type InstanceLockStatus,
   type IntegrityAuditResult,
   type KeyRing,
@@ -127,7 +128,7 @@ export const VaultProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     lastErrorMessage: null,
   });
   const [globalData, setGlobalData] = useState<GlobalVaultPayload>(() =>
-    createInitialGlobalPayload(),
+    buildInitialGlobalPayloadWithDisplayPrefs(browserDisplayPreferenceStore),
   );
   const [cases, setCases] = useState<readonly CaseRecord[]>([]);
   const [activeCaseId, setActiveCaseId] = useState<string>('');

@@ -7,17 +7,17 @@
 
 ## 現在の実行状態
 
-- **status**: `idle`
-- **orchestration_mode**: `none`（`hybrid` / `standalone` / `none`）
-- **lead_model**: `none`（`hybrid` 時の上位モデル名。例: `models/gemini-4-neon`）
-- **active_change_doc**: `none`
-- **current_phase**: `none`
-- **next_phase**: `none`
-- **recommended_next_model**: `none`
-- **recommendation_reason**: `CHANGE-v2.5（REQ-181〜REQ-188）は Phase 10 全 55 行検収 Pass・Phase 11 原本仕様書統合完了（188/188 要件 100.0%・131 テストファイル 1,959/1,959 Pass）のため待機状態へリセット。`
-- **task_summary**: `なし`
-- **target_ssot_docs**: `[]`
-- **remand_notes**: `なし`
+- **status**: `awaiting_visual_ci`
+- **orchestration_mode**: `hybrid`（`hybrid` / `standalone` / `none`）
+- **lead_model**: `models/gemini-4-neon`（`hybrid` 時の上位モデル名。例: `models/gemini-4-neon`）
+- **active_change_doc**: `docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation.md`
+- **current_phase**: `Phase 9: 自動検証`
+- **next_phase**: `Phase 10: 検収`
+- **recommended_next_model**: `models/gemini-4-neon`
+- **recommendation_reason**: `Phase 9 のローカル 4 ゲート（format:check / lint / test 134ファイル 2,065件 / build）および Playwright E2E 型検査がすべて通過したため、停止ゲート②-V としてユーザーの手動 Push と ShokoBan Visual Verify (Pages) 完了を待機中。完了後に GitHub Pages の最新 manifest.json および実 PNG 画像を取得・目視確認して Phase 10（検収）へ進む。`
+- **task_summary**: `CHANGE-v2.6（REQ-189〜REQ-193）: 未解錠テーマ/文字サイズ修正・モバイル横溢れ修正・画面/PDF/テスト BIZ UDPGothic 統一・実ブラウザ視覚品質検証スイート全面拡充・README画面ギャラリー導線`
+- **target_ssot_docs**: `["docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation.md", "docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation-ux-ui.md", "docs/SPECIFICATION.md", "docs/UX_UI_SPEC.md", "docs/TEST_DESIGN.md", "docs/REQUIREMENTS_CHECKLIST.md", "README.md"]`
+- **remand_notes**: `なし（Phase 9 ローカル自動検証全通過・停止ゲート②-V 待機中）`
 
 ---
 

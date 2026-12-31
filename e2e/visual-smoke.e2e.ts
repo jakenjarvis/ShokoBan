@@ -1,319 +1,847 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { type BrowserContext, expect, type Page, test } from '@playwright/test';
+import {
+  collectAndEvaluateQualityMetrics,
+  EMPTY_QUALITY_METRICS,
+  type QualityMetricsSnapshot,
+} from './helpers/qualityMetrics';
+import {
+  createSyntheticVaultViaUi,
+  navigateUnifiedView,
+  SYNTHETIC_SENSITIVE_TOKENS,
+  seedSyntheticDemoCaseViaUi,
+  setWorkspaceDisplaySettings,
+} from './helpers/syntheticDemoSeed';
+import {
+  persistVisualRecordAndRebuildSite,
+  resolvePublicBaseUrl,
+  type VisualCaseCategory,
+} from './helpers/visualReportBuilder';
 
-interface VisualCaseSpec {
+interface VisualCaseMeta {
   readonly id: string;
-  readonly label: string;
+  readonly title: string;
+  readonly category: VisualCaseCategory;
   readonly route: string;
   readonly viewport: { readonly width: number; readonly height: number };
   readonly theme: 'light' | 'dark';
+  readonly fontSize: 'sm' | 'md' | 'lg';
 }
 
-interface LayoutMetrics {
-  readonly scrollWidth: number;
-  readonly clientWidth: number;
-  readonly horizontalOverflowPx: number;
-  readonly totalVisibleButtons: number;
-  readonly undersizedButtonCount: number;
-  readonly undersizedButtonSamples: readonly string[];
-  readonly documentHasDarkClass: boolean;
-}
-
-interface ManifestCaseRecord {
-  readonly id: string;
-  readonly label: string;
-  readonly route: string;
-  readonly viewport: { readonly width: number; readonly height: number };
-  readonly theme: 'light' | 'dark';
-  readonly filename: string;
-  readonly relativePath: string;
-  readonly publicUrl: string | null;
-  readonly passed: boolean;
-  readonly consoleErrors: readonly string[];
-  readonly pageErrors: readonly string[];
-  readonly metrics: LayoutMetrics;
-  readonly failureReason: string | null;
-}
-
-const VISUAL_CASES: readonly VisualCaseSpec[] = [
-  {
-    id: 'landing-desktop-light',
-    label: '初期画面（PC 1280×800 / ライト）',
-    route: '/',
-    viewport: { width: 1280, height: 800 },
-    theme: 'light',
-  },
-  {
-    id: 'landing-desktop-dark',
-    label: '初期画面（PC 1280×800 / ダーク）',
-    route: '/',
-    viewport: { width: 1280, height: 800 },
-    theme: 'dark',
-  },
-  {
-    id: 'landing-mobile-light',
-    label: '初期画面（スマホ 375×812 / ライト）',
-    route: '/',
-    viewport: { width: 375, height: 812 },
-    theme: 'light',
-  },
-  {
-    id: 'landing-mobile-dark',
-    label: '初期画面（スマホ 375×812 / ダーク）',
-    route: '/',
-    viewport: { width: 375, height: 812 },
-    theme: 'dark',
-  },
+const ORDERED_CASE_IDS: readonly string[] = [
+  'standalone-landing-pc-light',
+  'standalone-landing-pc-dark',
+  'standalone-landing-mobile-light',
+  'standalone-landing-mobile-dark-lg',
+  'standalone-help-pc-light',
+  'standalone-help-mobile-dark',
+  'standalone-gate-create-pc-light',
+  'standalone-gate-create-mobile-dark',
+  'standalone-guest-share-pc-light',
+  'standalone-guest-share-mobile-dark',
+  'workspace-empty-graph-pc-light',
+  'workspace-demo-graph-pc-light',
+  'workspace-demo-graph-pc-dark-lg',
+  'workspace-demo-timeline-pc-light',
+  'workspace-demo-evidence-pc-light',
+  'workspace-demo-payments-pc-light',
+  'workspace-demo-law-ai-pc-light',
+  'workspace-demo-output-pc-light',
+  'workspace-demo-cross-pseudonyms-pc-light',
+  'workspace-demo-settings-pc-light',
+  'workspace-demo-global-vault-pc-dark',
+  'overlay-ai-consultant-pc-light',
+  'overlay-global-search-pc-light',
+  'overlay-modeless-editor-pc-light',
+  'overlay-header-dropdown-pc-light',
+  'overlay-mobile-drawer-light',
+  'quality-live-pseudonym-pc-light',
+  'quality-mobile-workspace-dark-lg',
 ];
 
-const MIN_TAP_DIMENSION_PX = 36;
 const VISUAL_SITE_ROOT = path.resolve(process.cwd(), 'visual-site');
 const LATEST_DIR = path.join(VISUAL_SITE_ROOT, 'latest');
-const CASES_DIR = path.join(LATEST_DIR, 'cases');
 
-const EMPTY_METRICS: LayoutMetrics = {
-  scrollWidth: 0,
-  clientWidth: 0,
-  horizontalOverflowPx: 0,
-  totalVisibleButtons: 0,
-  undersizedButtonCount: 0,
-  undersizedButtonSamples: [],
-  documentHasDarkClass: false,
-};
-
-function resolvePublicBaseUrl(): string | null {
-  const raw = process.env.VISUAL_PAGES_BASE_URL?.trim();
-  if (!raw) return null;
-  return raw.replace(/\/+$/, '');
+function fontSizeKeyToPx(key: 'sm' | 'md' | 'lg'): 14 | 16 | 19 {
+  if (key === 'sm') return 14;
+  if (key === 'lg') return 19;
+  return 16;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
+async function runVisualCaptureCase(params: {
+  readonly page: Page;
+  readonly meta: VisualCaseMeta;
+  readonly fullPageScreenshot?: boolean;
+  readonly checkAssetEndpoints?: boolean;
+  readonly checkPseudonymZeroLeakTokens?: readonly string[];
+  readonly setup: (page: Page) => Promise<void>;
+  readonly cleanup?: (page: Page) => Promise<void>;
+}): Promise<void> {
+  const { page, meta } = params;
+  fs.mkdirSync(LATEST_DIR, { recursive: true });
 
-function readAllPersistedRecords(): ManifestCaseRecord[] {
-  if (!fs.existsSync(CASES_DIR)) return [];
-  const order = new Map<string, number>(VISUAL_CASES.map((item, index) => [item.id, index]));
-  const records: ManifestCaseRecord[] = [];
-  for (const entry of fs.readdirSync(CASES_DIR)) {
-    if (!entry.endsWith('.json')) continue;
-    const raw = fs.readFileSync(path.join(CASES_DIR, entry), 'utf8');
-    records.push(JSON.parse(raw) as ManifestCaseRecord);
-  }
-  records.sort((a, b) => (order.get(a.id) ?? 999) - (order.get(b.id) ?? 999));
-  return records;
-}
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+  const httpErrors: string[] = [];
+  const failures: string[] = [];
+  let metrics: QualityMetricsSnapshot = EMPTY_QUALITY_METRICS;
 
-function persistRecordAndRebuildManifest(record: ManifestCaseRecord): void {
-  fs.mkdirSync(CASES_DIR, { recursive: true });
-  fs.writeFileSync(
-    path.join(CASES_DIR, `${record.id}.json`),
-    `${JSON.stringify(record, null, 2)}\n`,
-    'utf8',
-  );
-
-  const records = readAllPersistedRecords();
-  fs.writeFileSync(path.join(VISUAL_SITE_ROOT, '.nojekyll'), '', 'utf8');
-
-  const baseUrl = resolvePublicBaseUrl();
-  const passedCount = records.filter((item) => item.passed).length;
-  const manifest = {
-    schemaVersion: 1,
-    generatedAt: new Date().toISOString(),
-    commitSha: process.env.GITHUB_SHA ?? 'local',
-    runId: process.env.GITHUB_RUN_ID ?? 'local',
-    runNumber: process.env.GITHUB_RUN_NUMBER ?? 'local',
-    repository: process.env.GITHUB_REPOSITORY ?? 'local',
-    baseUrl,
-    summary: {
-      total: records.length,
-      passed: passedCount,
-      failed: records.length - passedCount,
-      allPassed: records.length > 0 && passedCount === records.length,
-    },
-    cases: records,
+  const onConsole = (msg: { type: () => string; text: () => string }) => {
+    if (msg.type() === 'error') {
+      consoleErrors.push(msg.text());
+    }
+  };
+  const onPageError = (err: Error) => {
+    pageErrors.push(err.message);
+  };
+  const onResponse = (res: { url: () => string; status: () => number }) => {
+    const url = res.url();
+    if (url.startsWith('http://127.0.0.1:4173') && res.status() >= 400) {
+      httpErrors.push(`${res.status()} ${url}`);
+    }
   };
 
-  fs.writeFileSync(
-    path.join(LATEST_DIR, 'manifest.json'),
-    `${JSON.stringify(manifest, null, 2)}\n`,
-    'utf8',
-  );
+  page.on('console', onConsole);
+  page.on('pageerror', onPageError);
+  page.on('response', onResponse);
 
-  const cardsHtml = records
-    .map((item) => {
-      const statusBadge = item.passed ? 'PASS' : 'FAIL';
-      const statusColor = item.passed ? '#166534' : '#991b1b';
-      const statusBg = item.passed ? '#dcfce7' : '#fee2e2';
-      return `<article style="border:1px solid #cbd5e1;border-radius:10px;padding:16px;background:#fff;">
-  <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
-    <h2 style="margin:0;font-size:16px;">${escapeHtml(item.label)}</h2>
-    <span style="padding:2px 8px;border-radius:6px;font-size:12px;font-weight:700;color:${statusColor};background:${statusBg};">${statusBadge}</span>
-  </div>
-  <p style="margin:0 0 8px;font-size:12px;color:#475569;">
-    <code>${escapeHtml(item.id)}</code> | ${item.viewport.width}×${item.viewport.height} | theme=${escapeHtml(item.theme)} | overflow=${item.metrics.horizontalOverflowPx}px | darkClass=${String(item.metrics.documentHasDarkClass)} | consoleErrors=${item.consoleErrors.length} | pageErrors=${item.pageErrors.length} | buttons&lt;${MIN_TAP_DIMENSION_PX}px=${item.metrics.undersizedButtonCount}/${item.metrics.totalVisibleButtons}
-  </p>
-  ${item.failureReason ? `<p style="margin:0 0 8px;font-size:12px;color:#991b1b;">Failure: ${escapeHtml(item.failureReason)}</p>` : ''}
-  <a href="./latest/${escapeHtml(item.filename)}" target="_blank" rel="noopener noreferrer">
-    <img src="./latest/${escapeHtml(item.filename)}" alt="${escapeHtml(item.label)}" style="width:100%;height:auto;border:1px solid #e2e8f0;border-radius:6px;" />
-  </a>
-</article>`;
-    })
-    .join('\n');
+  const image = `${meta.id}.png`;
+  const screenshotPath = path.join(LATEST_DIR, image);
 
-  const indexHtml = `<!doctype html>
-<html lang="ja">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ShokoBan Visual Verification Report</title>
-</head>
-<body style="font-family:system-ui,-apple-system,sans-serif;background:#f8fafc;color:#0f172a;margin:0;padding:24px;">
-  <header style="max-width:1280px;margin:0 auto 20px;">
-    <h1 style="margin:0 0 6px;font-size:22px;">ShokoBan Visual Verification Report (Latest)</h1>
-    <p style="margin:0;font-size:13px;color:#475569;">
-      Generated: ${escapeHtml(manifest.generatedAt)} | Commit: <code>${escapeHtml(manifest.commitSha)}</code> |
-      Passed: <strong>${passedCount}/${records.length}</strong> |
-      <a href="./latest/manifest.json">latest/manifest.json</a>
-    </p>
-  </header>
-  <main style="max-width:1280px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px;">
-    ${cardsHtml}
-  </main>
-</body>
-</html>
-`;
+  try {
+    await page.setViewportSize(meta.viewport);
+    await params.setup(page);
+    await page.waitForTimeout(250);
 
-  fs.writeFileSync(path.join(VISUAL_SITE_ROOT, 'index.html'), indexHtml, 'utf8');
+    const evaluation = await collectAndEvaluateQualityMetrics(page, {
+      expectedTheme: meta.theme,
+      expectedFontSizePx: fontSizeKeyToPx(meta.fontSize),
+      isMobileViewport: meta.viewport.width <= 480,
+      checkAssetEndpoints: params.checkAssetEndpoints,
+      checkPseudonymZeroLeakTokens: params.checkPseudonymZeroLeakTokens,
+      consoleErrors,
+      pageErrors,
+      httpErrors,
+    });
+    metrics = evaluation.metrics;
+    failures.push(...evaluation.failures);
+  } catch (error) {
+    failures.push(error instanceof Error ? error.message : String(error));
+  } finally {
+    try {
+      await page.screenshot({
+        path: screenshotPath,
+        fullPage: params.fullPageScreenshot ?? meta.category === 'standalone',
+      });
+    } catch (shotErr) {
+      failures.push(
+        `Screenshot capture failed: ${shotErr instanceof Error ? shotErr.message : String(shotErr)}`,
+      );
+    }
+
+    if (params.cleanup) {
+      try {
+        await params.cleanup(page);
+      } catch (cleanErr) {
+        failures.push(
+          `Cleanup failed: ${cleanErr instanceof Error ? cleanErr.message : String(cleanErr)}`,
+        );
+      }
+    }
+
+    page.off('console', onConsole);
+    page.off('pageerror', onPageError);
+    page.off('response', onResponse);
+
+    const baseUrl = resolvePublicBaseUrl();
+    const relativePath = `latest/${image}`;
+    persistVisualRecordAndRebuildSite(
+      {
+        id: meta.id,
+        title: meta.title,
+        category: meta.category,
+        route: meta.route,
+        viewport: meta.viewport,
+        theme: meta.theme,
+        fontSize: meta.fontSize,
+        image,
+        relativePath,
+        publicUrl: baseUrl ? `${baseUrl}/${relativePath}` : null,
+        status: failures.length === 0 ? 'pass' : 'fail',
+        errors: failures,
+        metrics,
+      },
+      ORDERED_CASE_IDS,
+      VISUAL_SITE_ROOT,
+    );
+  }
+
+  expect(failures, failures.join('\n')).toEqual([]);
 }
 
-test.describe('ShokoBan Visual Smoke Verification (Step 2 PoC)', () => {
-  for (const spec of VISUAL_CASES) {
-    test(spec.id, async ({ page }) => {
-      fs.mkdirSync(CASES_DIR, { recursive: true });
-      const consoleErrors: string[] = [];
-      const pageErrors: string[] = [];
-      const failures: string[] = [];
-      let metrics: LayoutMetrics = EMPTY_METRICS;
-
-      page.on('console', (msg) => {
-        if (msg.type() === 'error') {
-          consoleErrors.push(msg.text());
-        }
-      });
-      page.on('pageerror', (err) => {
-        pageErrors.push(err.message);
-      });
-
-      const filename = `${spec.id}.png`;
-      const screenshotPath = path.join(LATEST_DIR, filename);
-
-      try {
-        await page.setViewportSize(spec.viewport);
-        await page.goto(spec.route, { waitUntil: 'networkidle' });
-        await page.waitForSelector('h1', { state: 'visible' });
-
-        if (spec.theme === 'dark') {
-          const darkToggle = page.locator('button[aria-label*="ダークモード"]').first();
-          const isVisible = await darkToggle.isVisible();
-          if (!isVisible) {
-            failures.push('Dark mode toggle button was not visible');
-          } else {
-            await darkToggle.click();
-            await page.waitForTimeout(400);
-          }
-        }
-
-        metrics = await page.evaluate((minTapPx) => {
-          const doc = document.documentElement;
-          const scrollWidth = doc.scrollWidth;
-          const clientWidth = doc.clientWidth;
-          const buttons = Array.from(document.querySelectorAll('button'));
-          const visibleButtons = buttons.filter((el) => {
-            const style = window.getComputedStyle(el);
-            if (style.display === 'none' || style.visibility === 'hidden') return false;
-            const rect = el.getBoundingClientRect();
-            return rect.width > 0 && rect.height > 0;
-          });
-          const undersized = visibleButtons.filter((el) => {
-            const rect = el.getBoundingClientRect();
-            return Math.min(rect.width, rect.height) < minTapPx;
-          });
-          const samples = undersized.slice(0, 8).map((el) => {
-            const rect = el.getBoundingClientRect();
-            const text = (el.getAttribute('aria-label') || el.textContent || '')
-              .replace(/\s+/g, ' ')
-              .trim()
-              .slice(0, 32);
-            return `${text || '(no-label)'} (${Math.round(rect.width)}x${Math.round(rect.height)}px)`;
-          });
-          return {
-            scrollWidth,
-            clientWidth,
-            horizontalOverflowPx: Math.max(0, scrollWidth - clientWidth),
-            totalVisibleButtons: visibleButtons.length,
-            undersizedButtonCount: undersized.length,
-            undersizedButtonSamples: samples,
-            documentHasDarkClass: doc.classList.contains('dark'),
-          };
-        }, MIN_TAP_DIMENSION_PX);
-
-        if (metrics.horizontalOverflowPx > 1) {
-          failures.push(
-            `Horizontal overflow detected: scrollWidth=${metrics.scrollWidth} > clientWidth=${metrics.clientWidth}`,
-          );
-        }
-        if (consoleErrors.length > 0) {
-          failures.push(`Console errors: ${consoleErrors.join(' | ')}`);
-        }
-        if (pageErrors.length > 0) {
-          failures.push(`Page errors: ${pageErrors.join(' | ')}`);
-        }
-        if (spec.theme === 'dark' && !metrics.documentHasDarkClass) {
-          failures.push('Expected html.dark class to be active after clicking dark mode toggle');
-        }
-        if (spec.theme === 'light' && metrics.documentHasDarkClass) {
-          failures.push('Expected html.dark class to be inactive in light mode');
-        }
-      } catch (error) {
-        failures.push(error instanceof Error ? error.message : String(error));
-      } finally {
-        try {
-          await page.screenshot({ path: screenshotPath, fullPage: true });
-        } catch (shotErr) {
-          failures.push(
-            `Screenshot capture failed: ${shotErr instanceof Error ? shotErr.message : String(shotErr)}`,
-          );
-        }
-
-        const baseUrl = resolvePublicBaseUrl();
-        const relativePath = `latest/${filename}`;
-        const publicUrl = baseUrl ? `${baseUrl}/${relativePath}` : null;
-
-        persistRecordAndRebuildManifest({
-          id: spec.id,
-          label: spec.label,
-          route: spec.route,
-          viewport: spec.viewport,
-          theme: spec.theme,
-          filename,
-          relativePath,
-          publicUrl,
-          passed: failures.length === 0,
-          consoleErrors,
-          pageErrors,
-          metrics,
-          failureReason: failures.length > 0 ? failures.join('; ') : null,
-        });
-      }
-
-      expect(failures, failures.join('\n')).toEqual([]);
+// ============================================================================
+// Category A: Standalone Screens (10 scenarios)
+// ============================================================================
+test.describe('Category A: Standalone Screens', () => {
+  test('standalone-landing-pc-light', async ({ page }) => {
+    await runVisualCaptureCase({
+      page,
+      meta: {
+        id: 'standalone-landing-pc-light',
+        title: 'トップ案内画面（PC・ライト）',
+        category: 'standalone',
+        route: '/',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      checkAssetEndpoints: true,
+      setup: async (p) => {
+        await p.goto('/', { waitUntil: 'networkidle' });
+        await p.waitForSelector('[data-testid="landing-topbar"]', { state: 'visible' });
+      },
     });
+  });
+
+  test('standalone-landing-pc-dark', async ({ page }) => {
+    await runVisualCaptureCase({
+      page,
+      meta: {
+        id: 'standalone-landing-pc-dark',
+        title: 'トップ案内画面（PC・ダーク切替＆リロード維持）',
+        category: 'standalone',
+        route: '/',
+        viewport: { width: 1280, height: 800 },
+        theme: 'dark',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await p.goto('/', { waitUntil: 'networkidle' });
+        await p.getByTestId('landing-topbar-theme-toggle').click();
+        await p.waitForFunction(() => document.documentElement.classList.contains('dark'));
+        // Verify local persistence across reload
+        await p.reload({ waitUntil: 'networkidle' });
+        await p.waitForSelector('[data-testid="landing-topbar"]', { state: 'visible' });
+      },
+    });
+  });
+
+  test('standalone-landing-mobile-light', async ({ page }) => {
+    await runVisualCaptureCase({
+      page,
+      meta: {
+        id: 'standalone-landing-mobile-light',
+        title: 'トップ案内画面（スマホ 375×812・ライト）',
+        category: 'standalone',
+        route: '/',
+        viewport: { width: 375, height: 812 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await p.goto('/', { waitUntil: 'networkidle' });
+        await p.waitForSelector('[data-testid="landing-topbar"]', { state: 'visible' });
+      },
+    });
+  });
+
+  test('standalone-landing-mobile-dark-lg', async ({ page }) => {
+    await runVisualCaptureCase({
+      page,
+      meta: {
+        id: 'standalone-landing-mobile-dark-lg',
+        title: 'トップ案内画面（スマホ 375×812・ダーク・大 19px）',
+        category: 'standalone',
+        route: '/',
+        viewport: { width: 375, height: 812 },
+        theme: 'dark',
+        fontSize: 'lg',
+      },
+      setup: async (p) => {
+        await p.goto('/', { waitUntil: 'networkidle' });
+        await p.getByTestId('landing-topbar-theme-toggle').click();
+        await p.getByTestId('landing-topbar-font-size-trigger').click();
+        await p.getByTestId('landing-topbar-font-size-option-lg').click();
+        await p.waitForFunction(
+          () =>
+            document.documentElement.classList.contains('dark') &&
+            Math.abs(Number.parseFloat(getComputedStyle(document.documentElement).fontSize) - 19) <
+              0.5,
+        );
+      },
+    });
+  });
+
+  test('standalone-help-pc-light', async ({ page }) => {
+    await runVisualCaptureCase({
+      page,
+      meta: {
+        id: 'standalone-help-pc-light',
+        title: 'ヘルプ・操作ガイド画面（PC・ライト）',
+        category: 'standalone',
+        route: '/help',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await p.goto('/help', { waitUntil: 'networkidle' });
+        await p.waitForSelector('[data-testid="help-topbar"]', { state: 'visible' });
+        const secTab = p.getByRole('tab', { name: '暗号・セキュリティ仕様' }).first();
+        if (await secTab.isVisible().catch(() => false)) {
+          await secTab.click();
+        }
+      },
+    });
+  });
+
+  test('standalone-help-mobile-dark', async ({ page }) => {
+    await runVisualCaptureCase({
+      page,
+      meta: {
+        id: 'standalone-help-mobile-dark',
+        title: 'ヘルプ・操作ガイド画面（スマホ 375×812・ダーク）',
+        category: 'standalone',
+        route: '/help',
+        viewport: { width: 375, height: 812 },
+        theme: 'dark',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await p.goto('/help', { waitUntil: 'networkidle' });
+        await p.waitForSelector('[data-testid="help-topbar"]', { state: 'visible' });
+        await p.getByTestId('help-topbar-theme-toggle').click();
+        await p.waitForFunction(() => document.documentElement.classList.contains('dark'));
+      },
+    });
+  });
+
+  test('standalone-gate-create-pc-light', async ({ page }) => {
+    await runVisualCaptureCase({
+      page,
+      meta: {
+        id: 'standalone-gate-create-pc-light',
+        title: '暗号化金庫作成ゲート画面（PC・ライト）',
+        category: 'standalone',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await p.goto('/app', { waitUntil: 'networkidle' });
+        await p.waitForSelector('[data-testid="vault-gate-topbar"]', { state: 'visible' });
+        // Click restore tab and return to create tab to verify subview navigation
+        const restoreBtn = p.getByRole('button', { name: 'バックアップから復元' }).first();
+        await restoreBtn.click();
+        await p.getByRole('button', { name: '新規作成へ戻る' }).first().click();
+      },
+    });
+  });
+
+  test('standalone-gate-create-mobile-dark', async ({ page }) => {
+    await runVisualCaptureCase({
+      page,
+      meta: {
+        id: 'standalone-gate-create-mobile-dark',
+        title: '暗号化金庫作成ゲート画面（スマホ 375×812・ダーク）',
+        category: 'standalone',
+        route: '/app',
+        viewport: { width: 375, height: 812 },
+        theme: 'dark',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await p.goto('/app', { waitUntil: 'networkidle' });
+        await p.waitForSelector('[data-testid="vault-gate-topbar"]', { state: 'visible' });
+        await p.getByTestId('vault-gate-topbar-theme-toggle').click();
+        await p.waitForFunction(() => document.documentElement.classList.contains('dark'));
+      },
+    });
+  });
+
+  test('standalone-guest-share-pc-light', async ({ page }) => {
+    await runVisualCaptureCase({
+      page,
+      meta: {
+        id: 'standalone-guest-share-pc-light',
+        title: '限定共有ビューア画面（PC・ライト）',
+        category: 'standalone',
+        route: '/app#guest-share',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await p.goto('/app', { waitUntil: 'networkidle' });
+        await p.getByRole('button', { name: '共有パックを開く' }).first().click();
+        await p.waitForSelector('[data-testid="share-guest-topbar"]', { state: 'visible' });
+      },
+    });
+  });
+
+  test('standalone-guest-share-mobile-dark', async ({ page }) => {
+    await runVisualCaptureCase({
+      page,
+      meta: {
+        id: 'standalone-guest-share-mobile-dark',
+        title: '限定共有ビューア画面（スマホ 375×812・ダーク）',
+        category: 'standalone',
+        route: '/app#guest-share',
+        viewport: { width: 375, height: 812 },
+        theme: 'dark',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await p.goto('/app', { waitUntil: 'networkidle' });
+        await p.getByRole('button', { name: '共有パックを開く' }).first().click();
+        await p.waitForSelector('[data-testid="share-guest-topbar"]', { state: 'visible' });
+        await p.getByTestId('share-guest-topbar-theme-toggle').click();
+        await p.waitForFunction(() => document.documentElement.classList.contains('dark'));
+      },
+    });
+  });
+});
+
+// ============================================================================
+// Categories B, C, D: Unlocked Workspace, Overlays, Privacy & Stress (18 scenarios)
+// ============================================================================
+test.describe.serial('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', () => {
+  let sharedContext: BrowserContext;
+  let sharedPage: Page;
+  let demoSeeded = false;
+
+  test.beforeAll(async ({ browser }) => {
+    test.setTimeout(120_000);
+    sharedContext = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      reducedMotion: 'reduce',
+      serviceWorkers: 'block',
+    });
+    sharedPage = await sharedContext.newPage();
+    await createSyntheticVaultViaUi(sharedPage);
+  });
+
+  test.afterAll(async () => {
+    if (sharedContext) {
+      await sharedContext.close();
+    }
+  });
+
+  async function ensureDemoSeeded(): Promise<void> {
+    if (demoSeeded) return;
+    await seedSyntheticDemoCaseViaUi(sharedPage);
+    demoSeeded = true;
   }
+
+  test('workspace-empty-graph-pc-light', async () => {
+    test.setTimeout(60_000);
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'workspace-empty-graph-pc-light',
+        title: '関係マップ・初期空状態（PC・ライト）',
+        category: 'workspace',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await navigateUnifiedView(p, 'ノードキャンバス');
+      },
+    });
+  });
+
+  test('workspace-demo-graph-pc-light', async () => {
+    test.setTimeout(90_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'workspace-demo-graph-pc-light',
+        title: '関係マップ・合成デモデータ配置済（PC・ライト）',
+        category: 'workspace',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await navigateUnifiedView(p, 'ノードキャンバス');
+      },
+    });
+  });
+
+  test('workspace-demo-graph-pc-dark-lg', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'workspace-demo-graph-pc-dark-lg',
+        title: '関係マップ・合成デモ（PC・ダーク・大 19px）',
+        category: 'workspace',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'dark',
+        fontSize: 'lg',
+      },
+      setup: async (p) => {
+        await navigateUnifiedView(p, 'ノードキャンバス');
+        await setWorkspaceDisplaySettings(p, 'dark', 'lg');
+      },
+      cleanup: async (p) => {
+        await setWorkspaceDisplaySettings(p, 'light', 'md');
+      },
+    });
+  });
+
+  test('workspace-demo-timeline-pc-light', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'workspace-demo-timeline-pc-light',
+        title: '時系列・相関図・期限ビュー（PC・ライト）',
+        category: 'workspace',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await navigateUnifiedView(p, '時系列・相関図・期限');
+      },
+    });
+  });
+
+  test('workspace-demo-evidence-pc-light', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'workspace-demo-evidence-pc-light',
+        title: '証跡・文書・チャット管理（PC・ライト）',
+        category: 'workspace',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await navigateUnifiedView(p, '証跡・文書・チャット');
+      },
+    });
+  });
+
+  test('workspace-demo-payments-pc-light', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'workspace-demo-payments-pc-light',
+        title: '契約・金銭精算台帳（PC・ライト）',
+        category: 'workspace',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await navigateUnifiedView(p, '契約・金銭精算');
+      },
+    });
+  });
+
+  test('workspace-demo-law-ai-pc-light', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'workspace-demo-law-ai-pc-light',
+        title: '法令・AI 検証ビュー（PC・ライト）',
+        category: 'workspace',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await navigateUnifiedView(p, '法令・AI 検証');
+      },
+    });
+  });
+
+  test('workspace-demo-output-pc-light', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'workspace-demo-output-pc-light',
+        title: '提出・催告・共有出力ビュー（PC・ライト）',
+        category: 'workspace',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await navigateUnifiedView(p, '提出・催告・共有');
+      },
+    });
+  });
+
+  test('workspace-demo-cross-pseudonyms-pc-light', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'workspace-demo-cross-pseudonyms-pc-light',
+        title: '仮名ルール横断管理（PC・ライト）',
+        category: 'workspace',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await navigateUnifiedView(p, '仮名ルール横断管理');
+      },
+    });
+  });
+
+  test('workspace-demo-settings-pc-light', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'workspace-demo-settings-pc-light',
+        title: 'ワークスペース設定・ゴミ箱（PC・ライト）',
+        category: 'workspace',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await navigateUnifiedView(p, 'ワークスペース設定');
+      },
+    });
+  });
+
+  test('workspace-demo-global-vault-pc-dark', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'workspace-demo-global-vault-pc-dark',
+        title: '金庫・セキュリティ全体設定（PC・ダーク）',
+        category: 'workspace',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'dark',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await navigateUnifiedView(p, '金庫・セキュリティ');
+        await setWorkspaceDisplaySettings(p, 'dark', 'md');
+      },
+      cleanup: async (p) => {
+        await setWorkspaceDisplaySettings(p, 'light', 'md');
+      },
+    });
+  });
+
+  test('overlay-ai-consultant-pc-light', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'overlay-ai-consultant-pc-light',
+        title: '右ドック AI相談パネル展開（PC・ライト）',
+        category: 'overlay',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await navigateUnifiedView(p, 'ノードキャンバス');
+        await p.getByRole('button', { name: 'AI相談パネルを開閉' }).first().click();
+      },
+      cleanup: async (p) => {
+        await p.getByRole('button', { name: 'AI相談パネルを開閉' }).first().click();
+      },
+    });
+  });
+
+  test('overlay-global-search-pc-light', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'overlay-global-search-pc-light',
+        title: '横断検索モーダル展開（PC・ライト）',
+        category: 'overlay',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await p.getByRole('button', { name: '全11種エンティティを横断検索' }).first().click();
+        await p.waitForSelector('[data-search-modal="true"]', { state: 'visible' });
+      },
+      cleanup: async (p) => {
+        await p.keyboard.press('Escape');
+      },
+    });
+  });
+
+  test('overlay-modeless-editor-pc-light', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'overlay-modeless-editor-pc-light',
+        title: 'モーダレス編集ウィンドウ展開（PC・ライト）',
+        category: 'overlay',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await navigateUnifiedView(p, 'ノードキャンバス');
+        await p.getByRole('button', { name: 'ノードを追加' }).first().click();
+        await p.waitForTimeout(150);
+        const item = p.getByRole('menuitem', { name: '出来事を記録' }).first();
+        if (await item.isVisible().catch(() => false)) {
+          await item.click();
+        } else {
+          await p.getByRole('button', { name: '出来事を記録' }).first().click();
+        }
+        await p.waitForSelector('input[aria-label="出来事タイトル"]', { state: 'visible' });
+      },
+      cleanup: async (p) => {
+        const closeBtn = p.getByRole('button', { name: /閉じる|ウィンドウを閉じる/ }).first();
+        if (await closeBtn.isVisible().catch(() => false)) {
+          await closeBtn.click();
+        } else {
+          await p.keyboard.press('Escape');
+        }
+      },
+    });
+  });
+
+  test('overlay-header-dropdown-pc-light', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'overlay-header-dropdown-pc-light',
+        title: 'ヘッダー説明付きドロップダウン展開（PC・ライト）',
+        category: 'overlay',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await p.locator('[data-header-menu-id="lock"] button').first().click();
+      },
+      cleanup: async (p) => {
+        await p.keyboard.press('Escape');
+      },
+    });
+  });
+
+  test('overlay-mobile-drawer-light', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'overlay-mobile-drawer-light',
+        title: 'モバイル関係マップ＆サイドドロワー展開（スマホ 375×812・ライト）',
+        category: 'overlay',
+        route: '/app',
+        viewport: { width: 375, height: 812 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      setup: async (p) => {
+        await p.getByRole('button', { name: 'ナビゲーションメニューを開く' }).first().click();
+        await p.waitForSelector('nav[aria-label="統合サイドバーナビゲーション"]', {
+          state: 'visible',
+        });
+      },
+      cleanup: async (p) => {
+        await p.keyboard.press('Escape');
+        await p.setViewportSize({ width: 1280, height: 800 });
+      },
+    });
+  });
+
+  test('quality-live-pseudonym-pc-light', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'quality-live-pseudonym-pc-light',
+        title: 'ライブ仮名モード ON（ダミー実名露出ゼロ検証・PC・ライト）',
+        category: 'quality',
+        route: '/app',
+        viewport: { width: 1280, height: 800 },
+        theme: 'light',
+        fontSize: 'md',
+      },
+      checkPseudonymZeroLeakTokens: SYNTHETIC_SENSITIVE_TOKENS,
+      setup: async (p) => {
+        await navigateUnifiedView(p, 'ノードキャンバス');
+        await p.locator('[data-header-menu-id="name-display"] button').first().click();
+        await p.waitForTimeout(150);
+        await p.getByText('ライブ仮名表示（実名マスク ON）').first().click();
+        await p.waitForTimeout(300);
+      },
+    });
+  });
+
+  test('quality-mobile-workspace-dark-lg', async () => {
+    test.setTimeout(60_000);
+    await ensureDemoSeeded();
+    await runVisualCaptureCase({
+      page: sharedPage,
+      meta: {
+        id: 'quality-mobile-workspace-dark-lg',
+        title: 'モバイル・ワークスペース最厳条件（スマホ 375×812・ダーク・大 19px）',
+        category: 'quality',
+        route: '/app',
+        viewport: { width: 375, height: 812 },
+        theme: 'dark',
+        fontSize: 'lg',
+      },
+      setup: async (p) => {
+        await setWorkspaceDisplaySettings(p, 'dark', 'lg');
+      },
+      cleanup: async (p) => {
+        await setWorkspaceDisplaySettings(p, 'light', 'md');
+      },
+    });
+  });
 });

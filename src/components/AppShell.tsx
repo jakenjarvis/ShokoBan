@@ -69,6 +69,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useVault } from '../store/vaultStore';
 import { AiConsultantPanel } from './AiConsultantPanel';
 import { useModelessWindows } from './modeless/ModelessWindowContext';
+import { PwaInstallControl } from './PwaInstallControl';
 import {
   UiBadge,
   UiButton,
@@ -82,15 +83,14 @@ import {
   UiModalDialog,
   UiNoticeBanner,
   UiPopoverPanel,
-  UiSegmentedTabs,
   type UiSegmentedTabOption,
+  UiSegmentedTabs,
   UiSheetTabBar,
   type UiSheetTabBarProps,
   UiSurfaceCard,
   UiTextField,
   UiToggle,
 } from './primitives';
-import { PwaInstallControl } from './PwaInstallControl';
 import { CreateWorkspaceModal } from './pure/CreateWorkspaceModal';
 import type { CreateWorkspaceFormValues } from './pure/createWorkspaceModal.contract';
 import { HumanFirstEntityTitle } from './pure/HumanFirstEntityTitle';
@@ -1251,7 +1251,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       {/* ==================================================================== */}
       <header
         style={{ zIndex: WORKSPACE_LAYER_Z_INDEX.foregroundGlobalNav }}
-        className="h-[52px] shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-2 sm:px-3 flex items-center justify-between gap-2 relative"
+        className="h-[52px] shrink-0 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-2 sm:px-3 flex items-center justify-between gap-1 sm:gap-2 relative"
       >
         {/* ZONE 1 (LEFT): Mobile Menu + 6 Explanatory Popover Menus */}
         <div data-header-zone="left" className="flex items-center gap-1 min-w-0 shrink-0 lg:shrink">
@@ -1317,6 +1317,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       title={`${spec.title}（現在：${currentReauthDescriptor.label}）`}
                       onClick={() => handleHeaderMenuOpenChange('reauth', !isOpen)}
                       icon={<Clock className="w-4 h-4" />}
+                      className="hidden sm:inline-flex"
                     />
                   );
                 }
@@ -1331,6 +1332,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                       title={`${spec.title}（現在：無操作 ${globalData.autoLockMinutes} 分で自動ロック）`}
                       onClick={() => handleHeaderMenuOpenChange('auto-lock', !isOpen)}
                       icon={<Timer className="w-4 h-4" />}
+                      className="hidden sm:inline-flex"
                     />
                   );
                 }
@@ -1369,8 +1371,15 @@ export const AppShell: React.FC<AppShellProps> = ({
                 );
               })();
 
+              const menuWrapperClass =
+                spec.id === 'reauth' || spec.id === 'auto-lock' || spec.id === 'workspace'
+                  ? 'hidden sm:inline-flex'
+                  : spec.id === 'current-menu'
+                    ? 'hidden md:inline-flex'
+                    : 'inline-flex';
+
               return (
-                <div key={spec.id} data-header-menu-id={spec.id} className="inline-flex">
+                <div key={spec.id} data-header-menu-id={spec.id} className={menuWrapperClass}>
                   <UiPopoverPanel
                     open={isOpen}
                     onOpenChange={(next) => handleHeaderMenuOpenChange(spec.id, next)}
@@ -1802,6 +1811,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               ariaLabel="AI相談パネルを開閉"
               title="AI相談（操作ヘルプ・e-Gov原本検索・ノード整理支援）"
               leadingIcon={<Bot className="w-4 h-4 shrink-0" />}
+              className="min-w-[44px]"
               onClick={() => {
                 if (!aiConsultantOpen && onOpenAiConsultant) {
                   onOpenAiConsultant();
@@ -1832,6 +1842,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 ariaLabel="表示・環境設定を開く"
                 ariaExpanded={displayMenuOpen}
                 leadingIcon={<SlidersHorizontal className="w-4 h-4 shrink-0" />}
+                className="min-w-[44px]"
                 onClick={() => {
                   setOpenHeaderMenuId(null);
                   setWorkspaceMenuOpen(false);

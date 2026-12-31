@@ -5,9 +5,7 @@ import {
   FileUp,
   KeyRound,
   Lock,
-  Moon,
   Share2,
-  Sun,
   Trash2,
   Unlock,
 } from 'lucide-react';
@@ -15,11 +13,15 @@ import type React from 'react';
 import { useState } from 'react';
 import appCrestImg from '../assets/images/shokoban_app_icon_1796983560510.jpg';
 import { vaultConfigPolicy } from '../domain/config/vaultConfigPolicy';
-import { AUTO_LOCK_MINUTES_BOUNDS } from '../domain/config/vaultConfigPolicy.contract';
+import {
+  AUTO_LOCK_MINUTES_BOUNDS,
+  type DisplayFontSizeKey,
+} from '../domain/config/vaultConfigPolicy.contract';
 import { WORKSPACE_LAYER_Z_INDEX } from '../domain/config/workspaceFlowAndWindowPolicy.contract';
 import type { OperationMode } from '../domain/contracts';
 import { useVault } from '../store/vaultStore';
 import type { HelpSectionId } from './HelpPage';
+import { StandaloneTopBar } from './pure/StandaloneTopBar';
 import { OPERATION_MODE_OPTIONS, parseOneOf } from './ui/enumSelectParsers';
 import { VAULT_STORAGE_MODE_CATALOG } from './ui/selectCatalogs';
 
@@ -33,8 +35,10 @@ export interface VaultGateScreenProps {
   readonly onOpenLanding: () => void;
   readonly onOpenGuestShare: () => void;
   readonly embeddedInUnifiedShell?: boolean;
-  readonly darkMode?: boolean;
-  readonly onToggleDarkMode?: () => void;
+  readonly darkMode: boolean;
+  readonly fontSize: DisplayFontSizeKey;
+  readonly onToggleDarkMode: () => void;
+  readonly onChangeFontSize: (nextFontSize: DisplayFontSizeKey) => void;
 }
 
 export const VaultGateScreen: React.FC<VaultGateScreenProps> = ({
@@ -44,8 +48,10 @@ export const VaultGateScreen: React.FC<VaultGateScreenProps> = ({
   onOpenLanding,
   onOpenGuestShare,
   embeddedInUnifiedShell = false,
-  darkMode = false,
+  darkMode,
+  fontSize,
   onToggleDarkMode,
+  onChangeFontSize,
 }) => {
   const {
     header,
@@ -225,86 +231,29 @@ export const VaultGateScreen: React.FC<VaultGateScreenProps> = ({
         </div>
       )}
 
-      {/* Standalone Header only when not hosted inside Unified AppShell */}
+      {/* Standalone TopBar only when not hosted inside Unified AppShell */}
       {!embeddedInUnifiedShell && (
-        <header
-          style={{ zIndex: WORKSPACE_LAYER_Z_INDEX.globalNav }}
-          className="sticky top-0 chrome-topbar border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95"
-        >
-          <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-5">
-            <button
-              type="button"
-              onClick={onOpenLanding}
-              className="min-h-[44px] flex items-center gap-2 text-left shrink-0"
-            >
-              <img
-                src={appCrestImg}
-                alt="証拠番"
-                className="h-7 w-7 rounded-md border border-slate-200 object-cover dark:border-slate-700 shrink-0"
-              />
-              <span className="text-sm font-bold tracking-tight text-brand dark:text-sky-300 whitespace-nowrap">
-                証拠番（ShokoBan）
-              </span>
-            </button>
-
-            <nav
-              className="flex items-center gap-1.5 shrink-0"
-              aria-label="グローバルナビゲーション"
-            >
-              <button
-                type="button"
-                onClick={onOpenLanding}
-                className="hidden sm:inline-flex min-h-[44px] px-3 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 items-center whitespace-nowrap"
-              >
-                トップ
-              </button>
-              <span
-                aria-current="page"
-                className="hidden sm:inline-flex min-h-[44px] items-center px-3 rounded-lg bg-brand/10 text-xs font-semibold text-brand dark:bg-sky-500/20 dark:text-sky-200 whitespace-nowrap"
-              >
-                {gateMode === 'unlock-only' ? '金庫を解錠' : '金庫を作成'}
-              </span>
-              <button
-                type="button"
-                onClick={() => onOpenHelp('guide')}
-                className="min-h-[44px] px-3 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <BookOpen className="h-4 w-4 shrink-0" />
-                <span>ヘルプ</span>
-              </button>
-              {onToggleDarkMode && (
-                <button
-                  type="button"
-                  onClick={onToggleDarkMode}
-                  aria-label={
-                    darkMode ? 'ライトモードへ緩やかに切替' : 'ダークモードへ緩やかに切替'
-                  }
-                  title={
-                    darkMode
-                      ? 'ライトモードへ切替（約5秒フェード）'
-                      : 'ダークモードへ切替（約5秒フェード）'
-                  }
-                  className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 whitespace-nowrap"
-                >
-                  {darkMode ? (
-                    <Sun className="h-4 w-4 shrink-0 text-amber-400" />
-                  ) : (
-                    <Moon className="h-4 w-4 shrink-0" />
-                  )}
-                  <span className="hidden lg:inline">{darkMode ? 'ライト' : 'ダーク'}</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onOpenGuestShare}
-                className="hidden md:inline-flex min-h-[44px] px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 items-center gap-1.5 whitespace-nowrap"
-              >
-                <Share2 className="h-4 w-4 shrink-0" />
-                <span>共有パックを開く</span>
-              </button>
-            </nav>
-          </div>
-        </header>
+        <StandaloneTopBar
+          brandTitleFull="証拠番（ShokoBan）"
+          brandTitleCompact="証拠番"
+          brandIconSrc={appCrestImg}
+          brandIconAlt="証拠番"
+          onBrandClick={onOpenLanding}
+          sectionLabel={gateMode === 'unlock-only' ? '金庫を解錠' : '金庫を作成'}
+          darkMode={darkMode}
+          fontSize={fontSize}
+          onToggleDarkMode={onToggleDarkMode}
+          onChangeFontSize={onChangeFontSize}
+          secondaryAction={{
+            label: 'ヘルプ',
+            compactLabel: 'ヘルプ',
+            ariaLabel: '操作ガイドとヘルプを開く',
+            onClick: () => onOpenHelp('guide'),
+            icon: <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          }}
+          primaryAction={null}
+          testIdPrefix="vault-gate-topbar"
+        />
       )}
 
       {/* Single-Focus Centered Gate Card */}

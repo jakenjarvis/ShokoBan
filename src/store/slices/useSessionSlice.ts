@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { browserCsprng, defaultCryptoWorkerClient } from '../../adapters/crypto/cryptoWorkerClient';
 import { defaultB02IndexedDbVaultStore } from '../../adapters/storage/b02IndexedDbVaultStore';
+import { browserDisplayPreferenceStore } from '../../adapters/storage/browserDisplayPreferenceStore';
 import { defaultGoogleDriveClient } from '../../adapters/storage/googleDriveClient';
 import { indexedDbVaultStore } from '../../adapters/storage/indexedDbVaultStore';
 import { base64Codec } from '../../domain/common/base64';
@@ -24,6 +25,11 @@ import type {
   OfflineSyncQueueRecord,
   VaultKeyHeader,
 } from '../contracts';
+import {
+  buildInitialGlobalPayloadWithDisplayPrefs,
+  mergeUnlockedGlobalPayloadAndSyncDisplayPrefs,
+  resetGlobalPayloadPreservingDisplayPrefs,
+} from '../services/displayPreferenceLifecycle';
 import { vaultKeyLifecycleService } from '../services/vaultKeyLifecycleService';
 import type { SyncSliceResult } from './useSyncSlice';
 import type { UiFeedbackSliceResult } from './useUiFeedbackSlice';
@@ -378,12 +384,18 @@ export function useSessionSlice(deps: SessionSliceDeps): SessionSliceResult {
     setLastReauthVerifiedAtMs(resetReauthStateOnVaultLock().lastReauthVerifiedAtMs);
     setRecoveryKeyJustCreated(null);
     setCases([]);
-    setGlobalData(createInitialGlobalPayload());
+    const preservedGlobal = resetGlobalPayloadPreservingDisplayPrefs(
+      bridge.globalDataRef.current,
+      browserDisplayPreferenceStore,
+    );
+    bridge.globalDataRef.current = preservedGlobal;
+    setGlobalData(preservedGlobal);
     setNoticeBanner({
       tone: 'info',
       message: '金庫を完全ロックし、メモリ内のすべての復号鍵をゼロ消去しました。',
     });
   }, [
+    bridge.globalDataRef,
     keyRingRef,
     runtime,
     setIsUnlocked,
@@ -671,7 +683,10 @@ export function useSessionSlice(deps: SessionSliceDeps): SessionSliceResult {
               ? vaultConfigPolicy.validateBackgroundLockPolicy(params.backgroundLockPolicy)
               : { ok: true as const, value: '5m' as BackgroundLockPolicy };
           const initGlobal: GlobalVaultPayload = {
-            ...createInitialGlobalPayload(),
+            ...buildInitialGlobalPayloadWithDisplayPrefs(browserDisplayPreferenceStore, {
+              darkMode: bridge.globalDataRef.current.darkMode,
+              fontSize: bridge.globalDataRef.current.fontSize,
+            }),
             autoLockMinutes: validatedAutoLockRes.value,
             backgroundLockPolicy: validatedBgPolicyRes.ok ? validatedBgPolicyRes.value : '5m',
           };
@@ -695,6 +710,7 @@ export function useSessionSlice(deps: SessionSliceDeps): SessionSliceResult {
           void sync.pushEncryptedVaultKeyHeader('vault-init', newHeader);
 
           bridge.headerRef.current = newHeader;
+          bridge.globalDataRef.current = initGlobal;
           setHeader(newHeader);
           setHasExistingVault(true);
           setGlobalData(initGlobal);
@@ -724,6 +740,7 @@ export function useSessionSlice(deps: SessionSliceDeps): SessionSliceResult {
       setActiveCaseId,
       setRecoveryKeyJustCreated,
       setIsUnlocked,
+      bridge.globalDataRef,
       bridge.headerRef,
       sync.pushEncryptedVaultKeyHeader,
       setLastReauthVerifiedAtMs,
@@ -809,8 +826,13 @@ export function useSessionSlice(deps: SessionSliceDeps): SessionSliceResult {
           setFirebaseReachable(false);
         }
       }
+      const syncedGlobal = mergeUnlockedGlobalPayloadAndSyncDisplayPrefs(
+        loadedGlobal,
+        browserDisplayPreferenceStore,
+      );
+      bridge.globalDataRef.current = syncedGlobal;
       setHeader(storedHeader);
-      setGlobalData(loadedGlobal);
+      setGlobalData(syncedGlobal);
       setCases(loadedCases);
       setActiveCaseId(loadedCases[0]?.id ?? '');
       setIsUnlocked(true);
@@ -830,6 +852,7 @@ export function useSessionSlice(deps: SessionSliceDeps): SessionSliceResult {
       setActiveCaseId,
       setIsUnlocked,
       setLastReauthVerifiedAtMs,
+      bridge.globalDataRef,
     ],
   );
 
@@ -1200,7 +1223,12 @@ export function useSessionSlice(deps: SessionSliceDeps): SessionSliceResult {
       setRecoveryKeyJustCreated(null);
       setCases([]);
       setActiveCaseId('');
-      setGlobalData(createInitialGlobalPayload());
+      const preservedAfterWipe = resetGlobalPayloadPreservingDisplayPrefs(
+        bridge.globalDataRef.current,
+        browserDisplayPreferenceStore,
+      );
+      bridge.globalDataRef.current = preservedAfterWipe;
+      setGlobalData(preservedAfterWipe);
       setOfflineSyncQueue([]);
       setSyncConflicts([]);
       setPct(100);
@@ -1212,6 +1240,7 @@ export function useSessionSlice(deps: SessionSliceDeps): SessionSliceResult {
       return { ok: true, value: true };
     });
   }, [
+    bridge.globalDataRef,
     keyRingRef,
     runtime,
     runTrackedTask,

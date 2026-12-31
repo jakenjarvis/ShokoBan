@@ -17,9 +17,10 @@ import {
 import type React from 'react';
 import { useState } from 'react';
 import appCrestImg from '../assets/images/shokoban_app_icon_1796983560510.jpg';
+import type { DisplayFontSizeKey } from '../domain/config/vaultConfigPolicy.contract';
 import { createWorkspaceFlowAndWindowPolicy } from '../domain/config/workspaceFlowAndWindowPolicy';
-import { WORKSPACE_LAYER_Z_INDEX } from '../domain/config/workspaceFlowAndWindowPolicy.contract';
 import type { HelpSectionId } from './HelpPage';
+import { StandaloneTopBar } from './pure/StandaloneTopBar';
 import { BUTTON_GROUP_TRACK, BUTTON_ROLE_CLASS } from './ui/buttonGroupStyles';
 
 const FLOW_POLICY = createWorkspaceFlowAndWindowPolicy();
@@ -215,8 +216,10 @@ export interface LandingPageProps {
   readonly onOpenHelp: (section?: HelpSectionId) => void;
   readonly onOpenGuestShare: () => void;
   readonly embeddedInUnifiedShell?: boolean;
-  readonly darkMode?: boolean;
-  readonly onToggleDarkMode?: () => void;
+  readonly darkMode: boolean;
+  readonly fontSize: DisplayFontSizeKey;
+  readonly onToggleDarkMode: () => void;
+  readonly onChangeFontSize: (nextFontSize: DisplayFontSizeKey) => void;
 }
 
 export const LandingPage: React.FC<LandingPageProps> = ({
@@ -227,8 +230,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onOpenHelp,
   onOpenGuestShare,
   embeddedInUnifiedShell = false,
-  darkMode = false,
+  darkMode,
+  fontSize,
   onToggleDarkMode,
+  onChangeFontSize,
 }) => {
   const [previewMode, setPreviewMode] = useState<PreviewPerspective>('relation');
   const activePreview = PERSPECTIVE_PREVIEWS[previewMode];
@@ -278,23 +283,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
-              {onToggleDarkMode && (
-                <button
-                  type="button"
-                  onClick={onToggleDarkMode}
-                  aria-label={
-                    darkMode ? 'ライトモードへ緩やかに切替' : 'ダークモードへ緩やかに切替'
-                  }
-                  className={BUTTON_ROLE_CLASS.quietUtility}
-                >
-                  {darkMode ? (
-                    <Sun className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                  ) : (
-                    <Moon className="h-3.5 w-3.5 shrink-0" />
-                  )}
-                  <span>{darkMode ? 'ライト表示' : 'ダーク表示'}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={onToggleDarkMode}
+                aria-label={darkMode ? 'ライトモードへ緩やかに切替' : 'ダークモードへ緩やかに切替'}
+                className={BUTTON_ROLE_CLASS.quietUtility}
+              >
+                {darkMode ? (
+                  <Sun className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                ) : (
+                  <Moon className="h-3.5 w-3.5 shrink-0" />
+                )}
+                <span>{darkMode ? 'ライト表示' : 'ダーク表示'}</span>
+              </button>
               <button
                 type="button"
                 onClick={onStartApp}
@@ -465,7 +466,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={() => onOpenHelp('tech-spec')}
-              className="min-h-[36px] text-xs font-semibold text-brand dark:text-sky-300 hover:underline inline-flex items-center gap-1"
+              className="min-h-[44px] text-xs font-semibold text-brand dark:text-sky-300 hover:underline inline-flex items-center gap-1"
             >
               <span>暗号・原本保全の技術仕様を読む</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -511,97 +512,47 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       data-overview-presentation="standalone-landing-page"
       className="min-h-screen bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col"
     >
-      {/* Standalone Header only when not hosted inside Unified AppShell */}
+      {/* Standalone TopBar only when not hosted inside Unified AppShell */}
       {presentation.showMarketingHero && (
-        <header
-          style={{ zIndex: WORKSPACE_LAYER_Z_INDEX.globalNav }}
-          className="sticky top-0 chrome-topbar border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95"
-        >
-          <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-3 px-3 sm:px-5">
-            <div className="flex items-center gap-2 min-w-0 shrink-0">
-              <img
-                src={appCrestImg}
-                alt="証拠番紋章"
-                className="h-7 w-7 shrink-0 rounded-md border border-slate-200 object-cover dark:border-slate-700"
-              />
-              <span className="truncate text-sm font-bold tracking-tight text-brand dark:text-sky-300">
-                証拠番（ShokoBan）
-              </span>
-            </div>
-
-            <nav
-              className="flex items-center gap-1.5 shrink-0"
-              aria-label="グローバルナビゲーション"
-            >
-              <span
-                aria-current="page"
-                className="hidden sm:inline-flex min-h-[44px] items-center px-3 rounded-lg bg-brand/10 text-xs font-semibold text-brand dark:bg-sky-500/20 dark:text-sky-200 whitespace-nowrap"
-              >
-                トップ
-              </span>
-              <button
-                type="button"
-                onClick={() => onOpenHelp('guide')}
-                className="min-h-[44px] px-3 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <BookOpen className="h-4 w-4 shrink-0" />
-                <span>ヘルプ</span>
-              </button>
-              {onToggleDarkMode && (
-                <button
-                  type="button"
-                  onClick={onToggleDarkMode}
-                  aria-label={
-                    darkMode ? 'ライトモードへ緩やかに切替' : 'ダークモードへ緩やかに切替'
-                  }
-                  title={
-                    darkMode
-                      ? 'ライトモードへ切替（約5秒フェード）'
-                      : 'ダークモードへ切替（約5秒フェード）'
-                  }
-                  className="min-h-[44px] min-w-[44px] px-2.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 flex items-center justify-center gap-1.5 whitespace-nowrap"
-                >
-                  {darkMode ? (
-                    <Sun className="h-4 w-4 shrink-0 text-amber-400" />
-                  ) : (
-                    <Moon className="h-4 w-4 shrink-0" />
-                  )}
-                  <span className="hidden lg:inline">{darkMode ? 'ライト' : 'ダーク'}</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onOpenGuestShare}
-                className="hidden md:inline-flex min-h-[44px] px-3 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800 items-center gap-1.5 whitespace-nowrap"
-              >
-                <Share2 className="h-4 w-4 shrink-0" />
-                <span>共有パックを開く</span>
-              </button>
-              <button
-                type="button"
-                onClick={onStartApp}
-                className="min-h-[44px] px-3.5 rounded-lg bg-brand text-xs font-semibold text-white hover:bg-brand-hover dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400 flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <span>
-                  {isUnlocked
-                    ? 'ワークスペースへ'
-                    : hasExistingVault
-                      ? '金庫を解錠'
-                      : '今すぐ始める'}
-                </span>
-                <ArrowRight className="h-4 w-4 shrink-0" />
-              </button>
-            </nav>
-          </div>
-        </header>
+        <StandaloneTopBar
+          brandTitleFull="証拠番（ShokoBan）"
+          brandTitleCompact="証拠番"
+          brandIconSrc={appCrestImg}
+          brandIconAlt="証拠番"
+          onBrandClick={null}
+          sectionLabel={null}
+          darkMode={darkMode}
+          fontSize={fontSize}
+          onToggleDarkMode={onToggleDarkMode}
+          onChangeFontSize={onChangeFontSize}
+          secondaryAction={{
+            label: 'ヘルプ',
+            compactLabel: 'ヘルプ',
+            ariaLabel: '操作ガイドとヘルプを開く',
+            onClick: () => onOpenHelp('guide'),
+            icon: <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          }}
+          primaryAction={{
+            label: isUnlocked
+              ? 'ワークスペースへ'
+              : hasExistingVault
+                ? '金庫を解錠'
+                : '今すぐ始める',
+            compactLabel: isUnlocked ? '作業画面' : hasExistingVault ? '解錠' : '開始',
+            ariaLabel: primaryCtaLabel,
+            onClick: onStartApp,
+            icon: null,
+          }}
+          testIdPrefix="landing-topbar"
+        />
       )}
 
-      <main className="flex-1">
+      <main className="flex-1 overflow-x-clip">
         {/* Hero Section */}
         <section className="border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
-          <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-6 space-y-6">
-              <div className="inline-flex items-center gap-2 border border-slate-200 bg-slate-50 px-3 py-1.5 rounded-md text-xs font-semibold text-brand dark:border-slate-700 dark:bg-slate-950 dark:text-sky-300">
+          <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-16 lg:py-20 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+            <div className="min-w-0 lg:col-span-6 space-y-6">
+              <div className="inline-flex max-w-full flex-wrap items-center gap-2 border border-slate-200 bg-slate-50 px-3 py-1.5 rounded-md text-xs font-semibold text-brand dark:border-slate-700 dark:bg-slate-950 dark:text-sky-300">
                 <Lock className="h-3.5 w-3.5 shrink-0" />
                 <span>端末内ゼロ知識暗号化 · 原本1バイトも不変 · 登録不要</span>
               </div>
@@ -660,10 +611,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </div>
 
             {/* Interactive 4-Perspective Node Hub Preview */}
-            <div className="lg:col-span-6">
+            <div className="min-w-0 lg:col-span-6">
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5 dark:border-slate-800 dark:bg-slate-950 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-xs font-bold text-brand dark:text-sky-300">
                       ノード編集ワークスペース（4視点切替）
                     </div>
@@ -672,7 +623,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     </div>
                   </div>
                   <div
-                    className={BUTTON_GROUP_TRACK.navSegment}
+                    className={`${BUTTON_GROUP_TRACK.navSegment} max-w-full flex-wrap`}
                     role="tablist"
                     aria-label="4視点プレビュー"
                   >

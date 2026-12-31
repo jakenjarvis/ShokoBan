@@ -10,16 +10,25 @@ import type {
   RasterizedPngResult,
   TextSheetRasterizerPort,
 } from '../media/browserOcrAndPdfInspectAdapter.contract';
-import type {
-  ChartPdfInput,
-  CourtPdfExportAdapter,
-  CourtPdfExportAdapterDeps,
-  CourtSubmissionPdfInput,
-  MintsExhibitPdfInput,
-  PaymentStatementPdfInput,
-  PdfExhibitPageInput,
-  PdfUnicodeFontPort,
+import {
+  BIZ_UDP_GOTHIC_FONT_FAMILY,
+  BIZ_UDP_GOTHIC_PUBLIC_FONT_URL,
+  BIZ_UDP_GOTHIC_REPO_RELATIVE_PATH,
+  type ChartPdfInput,
+  type CourtPdfExportAdapter,
+  type CourtPdfExportAdapterDeps,
+  type CourtSubmissionPdfInput,
+  type MintsExhibitPdfInput,
+  type PaymentStatementPdfInput,
+  type PdfExhibitPageInput,
+  type PdfUnicodeFontPort,
 } from './courtPdfExportAdapter.contract';
+
+export {
+  BIZ_UDP_GOTHIC_FONT_FAMILY,
+  BIZ_UDP_GOTHIC_PUBLIC_FONT_URL,
+  BIZ_UDP_GOTHIC_REPO_RELATIVE_PATH,
+};
 
 const A4_WIDTH = 595.28;
 const A4_HEIGHT = 841.89;
@@ -513,8 +522,25 @@ async function appendExhibitPageToDoc(params: {
   return ok(undefined);
 }
 
+function isSafeSameOriginRelativeFontUrl(rawUrl: string): boolean {
+  if (typeof rawUrl !== 'string') {
+    return false;
+  }
+  const trimmed = rawUrl.trim();
+  if (trimmed.length === 0) {
+    return false;
+  }
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) {
+    return false;
+  }
+  if (trimmed.includes('\\') || /[\r\n\0]/.test(trimmed)) {
+    return false;
+  }
+  return true;
+}
+
 export function createBrowserJapaneseFontProvider(
-  fontUrl = '/fonts/unifont_jp.ttf',
+  fontUrl: string = BIZ_UDP_GOTHIC_PUBLIC_FONT_URL,
 ): PdfUnicodeFontPort {
   let cached: Uint8Array | null | undefined;
   return {
@@ -522,12 +548,16 @@ export function createBrowserJapaneseFontProvider(
       if (cached !== undefined) {
         return cached;
       }
+      if (!isSafeSameOriginRelativeFontUrl(fontUrl)) {
+        cached = null;
+        return null;
+      }
       if (typeof fetch !== 'function') {
         cached = null;
         return null;
       }
       try {
-        const res = await fetch(fontUrl);
+        const res = await fetch(fontUrl.trim());
         if (!res.ok) {
           cached = null;
           return null;

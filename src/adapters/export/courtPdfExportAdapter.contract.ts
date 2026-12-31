@@ -1,5 +1,5 @@
 /**
- * IF契約 B-10: CourtPdfExportAdapter
+ * IF契約 B-10: CourtPdfExportAdapter (Rev.2)
  * 参照IF定義書: docs/interfaces/B10-court-pdf-export-adapter.md
  * 所属抽象層: pure-logic-boundary (adapters-export)
  */
@@ -11,6 +11,15 @@ import type {
   Result,
 } from '../../domain/common/contracts';
 import type { TextSheetRasterizerPort } from '../media/browserOcrAndPdfInspectAdapter.contract';
+
+/** 画面表示・本番オフライン PDF 出力・Vitest 自動テストで 3 者統一する日本語フォントファミリー名（REQ-191） */
+export const BIZ_UDP_GOTHIC_FONT_FAMILY = 'BIZ UDPGothic' as const;
+
+/** 本番オフライン PDF 出力および CSS @font-face フォールバックが参照する同梱フォント公開 URL（REQ-191） */
+export const BIZ_UDP_GOTHIC_PUBLIC_FONT_URL = '/fonts/BIZUDPGothic-Regular.ttf' as const;
+
+/** Vitest 自動テストが本番と完全同一のフォント資産を読み込むためのリポジトリ相対パス（REQ-191） */
+export const BIZ_UDP_GOTHIC_REPO_RELATIVE_PATH = 'public/fonts/BIZUDPGothic-Regular.ttf' as const;
 
 export type PdfExhibitPageInput =
   | {
@@ -32,6 +41,12 @@ export type PdfExhibitPageInput =
 export interface PdfUnicodeFontPort {
   loadJapaneseFontBytes(): Promise<Uint8Array | null>;
 }
+
+/**
+ * ブラウザ同梱日本語フォント（既定: BIZ_UDP_GOTHIC_PUBLIC_FONT_URL）を読み込むプロバイダ生成ファクトリ契約。
+ * 外部 CDN 通信防止のため、先頭 '/' の同一オリジン相対パス（'//' 除く）以外は fetch せず null を返す。
+ */
+export type BrowserJapaneseFontProviderFactory = (fontUrl?: string) => PdfUnicodeFontPort;
 
 export interface CourtPdfExportAdapterDeps {
   readonly unicodeFontProvider?: PdfUnicodeFontPort;

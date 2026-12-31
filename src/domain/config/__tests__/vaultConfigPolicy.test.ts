@@ -16,8 +16,14 @@ import {
   type BackgroundLockPolicy,
   type ByoFirebasePublicConfig,
   DEFAULT_BACKGROUND_LOCK_POLICY,
+  DEFAULT_LOCAL_DISPLAY_PREFERENCES,
+  DISPLAY_FONT_SIZE_CATALOG,
+  DISPLAY_PREFERENCE_STORAGE_KEY,
+  type DisplayFontSizeKey,
   FONT_SIZE_PRESET_PX,
   type FontSizePreset,
+  LOCAL_DISPLAY_PREFERENCES_MAX_JSON_LENGTH,
+  type LocalDisplayPreferences,
   REAUTH_TIMEOUT_PRESET_MS,
   type ReauthTimeoutPreset,
   type VaultRuntimeConfig,
@@ -958,6 +964,345 @@ describe('D-30: VaultConfigPolicy', () => {
       const copy = vaultConfigPolicy.listBackgroundLockPolicies();
       (copy as unknown as Array<Record<string, unknown>>).push({ policy: 'hacked' });
       expect(vaultConfigPolicy.listBackgroundLockPolicies()).toHaveLength(4);
+    });
+  });
+
+  describe('[v2.6 Rev.6 REQ-189] 非機密表示プリファレンス・フォントカタログ (D30-V26-C01..C07, D30-V26-F01..F06)', () => {
+    it('[Confirmation] D30-V26-C01: DISPLAY_FONT_SIZE_CATALOG と listDisplayFontSizeOptions が 3 段階を決定論昇順・内部管理IDゼロで返す', () => {
+      // Act
+      const options = vaultConfigPolicy.listDisplayFontSizeOptions();
+
+      // Assert
+      expect(DISPLAY_FONT_SIZE_CATALOG).toHaveLength(3);
+      expect(options).toHaveLength(3);
+      expect(options.map((item) => [item.key, item.preset, item.px])).toEqual([
+        ['sm', 'small-14', 14],
+        ['md', 'medium-16', 16],
+        ['lg', 'large-19', 19],
+      ]);
+      const forbiddenPattern = /REQ-\d+|\b[DOBAU]-\d{2}\b|Phase\s*\d|\bSSOT\b|Rev\.\d+/;
+      for (const option of options) {
+        expect(option.label.trim().length).toBeGreaterThan(0);
+        expect(option.shortLabel.trim().length).toBeGreaterThan(0);
+        expect(`${option.label}\n${option.shortLabel}`).not.toMatch(forbiddenPattern);
+      }
+
+      // Defensive copy verification
+      (options as unknown as Array<Record<string, unknown>>).push({ key: 'xl' });
+      expect(vaultConfigPolicy.listDisplayFontSizeOptions()).toHaveLength(3);
+    });
+
+    it.each<readonly [DisplayFontSizeKey, 14 | 16 | 19]>([
+      ['sm', 14],
+      ['md', 16],
+      ['lg', 19],
+    ])(
+      '[Confirmation] D30-V26-C02: validateDisplayFontSizeKey(%s) と resolveDisplayFontSizePx(%s) が正規値 %dpx を返す',
+      (key, expectedPx) => {
+        expect(vaultConfigPolicy.validateDisplayFontSizeKey(key)).toEqual({
+          ok: true,
+          value: key,
+        });
+        expect(vaultConfigPolicy.resolveDisplayFontSizePx(key)).toEqual({
+          ok: true,
+          value: expectedPx,
+        });
+      },
+    );
+
+    it.each<readonly [DisplayFontSizeKey, FontSizePreset, 14 | 16 | 19]>([
+      ['sm', 'small-14', 14],
+      ['md', 'medium-16', 16],
+      ['lg', 'large-19', 19],
+    ])(
+      '[Confirmation] D30-V26-C03: toFontSizePreset / fromFontSizePreset が %s ⇄ %s を完全双方向変換する',
+      (key, preset, px) => {
+        const toRes = vaultConfigPolicy.toFontSizePreset(key);
+        expect(toRes).toEqual({ ok: true, value: preset });
+        if (!toRes.ok) return;
+
+        const fromRes = vaultConfigPolicy.fromFontSizePreset(toRes.value);
+        expect(fromRes).toEqual({ ok: true, value: key });
+        expect(FONT_SIZE_PRESET_PX[toRes.value]).toBe(px);
+      },
+    );
+
+    const validDisplayPairs: readonly LocalDisplayPreferences[] = [
+      { darkMode: false, fontSize: 'sm' },
+      { darkMode: false, fontSize: 'md' },
+      { darkMode: false, fontSize: 'lg' },
+      { darkMode: true, fontSize: 'sm' },
+      { darkMode: true, fontSize: 'md' },
+      { darkMode: true, fontSize: 'lg' },
+    ];
+
+    it.each(validDisplayPairs)(
+      '[Confirmation] D30-V26-C04: validateLocalDisplayPreferences(%j) が厳密 2 キーのみを ok で返す',
+      (prefs) => {
+        const result = vaultConfigPolicy.validateLocalDisplayPreferences(prefs);
+        expect(result.ok).toBe(true);
+        if (!result.ok) return;
+        expect(result.value).toEqual(prefs);
+        expect(Object.keys(result.value).sort()).toEqual(['darkMode', 'fontSize']);
+      },
+    );
+
+    it.each(validDisplayPairs)(
+      '[Confirmation] D30-V26-C05: serializeLocalDisplayPreferences ⇄ parseLocalDisplayPreferencesJson が %j を最小 JSON 往復復元する',
+      (prefs) => {
+        const serialized = vaultConfigPolicy.serializeLocalDisplayPreferences(prefs);
+        expect(serialized.ok).toBe(true);
+        if (!serialized.ok) return;
+        expect(serialized.value.length).toBeLessThanOrEqual(
+          LOCAL_DISPLAY_PREFERENCES_MAX_JSON_LENGTH,
+        );
+        const parsedRaw = JSON.parse(serialized.value) as Record<string, unknown>;
+        expect(Object.keys(parsedRaw).sort()).toEqual(['darkMode', 'fontSize']);
+
+        const restored = vaultConfigPolicy.parseLocalDisplayPreferencesJson(serialized.value);
+        expect(restored).toEqual({ ok: true, value: prefs });
+      },
+    );
+
+    it('[Confirmation] D30-V26-C06: resolveSafeLocalDisplayPreferences は有効 JSON を復元し null/undefined は既定値の新規コピーを返す', () => {
+      const restored = vaultConfigPolicy.resolveSafeLocalDisplayPreferences(
+        '{"darkMode":true,"fontSize":"lg"}',
+      );
+      expect(restored).toEqual({ darkMode: true, fontSize: 'lg' });
+
+      const fromNull = vaultConfigPolicy.resolveSafeLocalDisplayPreferences(null);
+      const fromUndef = vaultConfigPolicy.resolveSafeLocalDisplayPreferences(undefined);
+      expect(fromNull).toEqual(DEFAULT_LOCAL_DISPLAY_PREFERENCES);
+      expect(fromUndef).toEqual(DEFAULT_LOCAL_DISPLAY_PREFERENCES);
+      expect(fromNull).not.toBe(DEFAULT_LOCAL_DISPLAY_PREFERENCES);
+      expect(fromUndef).not.toBe(fromNull);
+    });
+
+    it('[Confirmation] D30-V26-C07: 非機密表示プリファレンス契約定数が SSOT 仕様値に一致する', () => {
+      expect(DISPLAY_PREFERENCE_STORAGE_KEY).toBe('shokoban.display_prefs.v1');
+      expect(DEFAULT_LOCAL_DISPLAY_PREFERENCES).toEqual({ darkMode: false, fontSize: 'md' });
+      expect(LOCAL_DISPLAY_PREFERENCES_MAX_JSON_LENGTH).toBe(1024);
+    });
+
+    it.each<unknown>([null, undefined, [], '{"darkMode":true}', 123, true])(
+      '[Falsification #1] D30-V26-F01: validateLocalDisplayPreferences(%j) は非オブジェクトを INVALID_INPUT (field=preferences) で拒否する',
+      (invalid) => {
+        const res = vaultConfigPolicy.validateLocalDisplayPreferences(invalid);
+        expect(res.ok).toBe(false);
+        if (!res.ok) {
+          expect(res.error.code).toBe('INVALID_INPUT');
+          expect(res.error.field).toBe('preferences');
+        }
+      },
+    );
+
+    it.each<unknown>([
+      { darkMode: 'true', fontSize: 'md' },
+      { darkMode: 1, fontSize: 'md' },
+      { fontSize: 'md' },
+    ])(
+      '[Falsification #3] D30-V26-F02: validateLocalDisplayPreferences(%j) は型偽装 darkMode を INVALID_INPUT (field=darkMode) で拒否する',
+      (invalid) => {
+        const res = vaultConfigPolicy.validateLocalDisplayPreferences(invalid);
+        expect(res.ok).toBe(false);
+        if (!res.ok) {
+          expect(res.error.code).toBe('INVALID_INPUT');
+          expect(res.error.field).toBe('darkMode');
+        }
+      },
+    );
+
+    it.each<unknown>(['', 'xs', 'xl', 'LG', 'medium-16', 16, null])(
+      '[Falsification #3] D30-V26-F03: 規定外 fontSize (%j) を全フォント API が INVALID_INPUT (field=fontSize) で拒否する',
+      (badKey) => {
+        const checks = [
+          vaultConfigPolicy.validateDisplayFontSizeKey(badKey),
+          vaultConfigPolicy.resolveDisplayFontSizePx(badKey as DisplayFontSizeKey),
+          vaultConfigPolicy.toFontSizePreset(badKey as DisplayFontSizeKey),
+          vaultConfigPolicy.validateLocalDisplayPreferences({ darkMode: false, fontSize: badKey }),
+        ];
+        for (const res of checks) {
+          expect(res.ok).toBe(false);
+          if (!res.ok) {
+            expect(res.error.code).toBe('INVALID_INPUT');
+            expect(res.error.field).toBe('fontSize');
+          }
+        }
+        const fromBad = vaultConfigPolicy.fromFontSizePreset(
+          (badKey === 'medium-16' ? 'invalid-preset' : badKey) as FontSizePreset,
+        );
+        expect(fromBad.ok).toBe(false);
+        if (!fromBad.ok) {
+          expect(fromBad.error.code).toBe('INVALID_INPUT');
+          expect(fromBad.error.field).toBe('fontSize');
+        }
+      },
+    );
+
+    it('[Falsification #11] D30-V26-F04: __proto__ / constructor / prototype 固有キー汚染入力を INVALID_INPUT (field=preferences) で拒否し Object.prototype を無傷に保つ', () => {
+      const protoJson = '{"__proto__":{"polluted":true},"darkMode":true,"fontSize":"md"}';
+      const ctorJson =
+        '{"constructor":{"prototype":{"polluted":true}},"darkMode":true,"fontSize":"md"}';
+      const prototypeJson = '{"prototype":{"polluted":true},"darkMode":true,"fontSize":"md"}';
+
+      for (const payload of [protoJson, ctorJson, prototypeJson]) {
+        const res = vaultConfigPolicy.parseLocalDisplayPreferencesJson(payload);
+        expect(res.ok).toBe(false);
+        if (!res.ok) {
+          expect(res.error.code).toBe('INVALID_INPUT');
+          expect(res.error.field).toBe('preferences');
+        }
+        expect(vaultConfigPolicy.resolveSafeLocalDisplayPreferences(payload)).toEqual(
+          DEFAULT_LOCAL_DISPLAY_PREFERENCES,
+        );
+      }
+
+      const ownProtoObj: Record<string, unknown> = { darkMode: true, fontSize: 'md' };
+      Object.defineProperty(ownProtoObj, '__proto__', {
+        enumerable: true,
+        configurable: true,
+        value: { polluted: true },
+      });
+      const objRes = vaultConfigPolicy.validateLocalDisplayPreferences(ownProtoObj);
+      expect(objRes.ok).toBe(false);
+      if (!objRes.ok) {
+        expect(objRes.error.code).toBe('INVALID_INPUT');
+        expect(objRes.error.field).toBe('preferences');
+      }
+      expect(({} as { polluted?: boolean }).polluted).toBeUndefined();
+    });
+
+    it('[Falsification #2/#3/#10] D30-V26-F05: parseLocalDisplayPreferencesJson が空・破損・1025文字超を INVALID_INPUT (field=rawJson) で拒否し、ちょうど 1024 文字は受理する', () => {
+      const base = '{"darkMode":true,"fontSize":"lg"}';
+      const exact1024 = `${base}${' '.repeat(LOCAL_DISPLAY_PREFERENCES_MAX_JSON_LENGTH - base.length)}`;
+      const over1025 = `${base}${' '.repeat(LOCAL_DISPLAY_PREFERENCES_MAX_JSON_LENGTH - base.length + 1)}`;
+
+      expect(exact1024.length).toBe(1024);
+      expect(over1025.length).toBe(1025);
+
+      const okBoundary = vaultConfigPolicy.parseLocalDisplayPreferencesJson(exact1024);
+      expect(okBoundary).toEqual({ ok: true, value: { darkMode: true, fontSize: 'lg' } });
+
+      for (const badJson of ['', '   ', '{broken', over1025]) {
+        const res = vaultConfigPolicy.parseLocalDisplayPreferencesJson(badJson);
+        expect(res.ok).toBe(false);
+        if (!res.ok) {
+          expect(res.error.code).toBe('INVALID_INPUT');
+          expect(res.error.field).toBe('rawJson');
+        }
+        expect(vaultConfigPolicy.resolveSafeLocalDisplayPreferences(badJson)).toEqual(
+          DEFAULT_LOCAL_DISPLAY_PREFERENCES,
+        );
+      }
+    });
+
+    it('[Falsification #11] D30-V26-F06: 余剰 PII フィールド混入時に validate/serialize が非機密 2 キーのみ抽出し PII を 1 文字も出力しない', () => {
+      const polluted = {
+        darkMode: true,
+        fontSize: 'lg',
+        caseTitle: '秘密事案',
+        passphrase: 'secret-passphrase',
+        mvk: 'deadbeef',
+        realName: '架空太郎',
+      } as unknown as LocalDisplayPreferences;
+
+      const validated = vaultConfigPolicy.validateLocalDisplayPreferences(polluted);
+      expect(validated.ok).toBe(true);
+      if (validated.ok) {
+        expect(Object.keys(validated.value).sort()).toEqual(['darkMode', 'fontSize']);
+        expect(validated.value).toEqual({ darkMode: true, fontSize: 'lg' });
+      }
+
+      const serialized = vaultConfigPolicy.serializeLocalDisplayPreferences(polluted);
+      expect(serialized.ok).toBe(true);
+      if (serialized.ok) {
+        expect(serialized.value).toBe('{"darkMode":true,"fontSize":"lg"}');
+        for (const forbidden of ['caseTitle', 'passphrase', 'mvk', '架空太郎', '秘密事案']) {
+          expect(serialized.value).not.toContain(forbidden);
+        }
+      }
+    });
+
+    it('[White-Box Falsification] WB-V26-01: null プロトタイプ・非列挙 __proto__・ボックス化プリミティブ・UTF-8 BOM を厳格検証する', () => {
+      // Null-prototype valid object succeeds
+      const nullProtoValid = Object.assign(Object.create(null) as Record<string, unknown>, {
+        darkMode: true,
+        fontSize: 'sm',
+      });
+      expect(vaultConfigPolicy.validateLocalDisplayPreferences(nullProtoValid)).toEqual({
+        ok: true,
+        value: { darkMode: true, fontSize: 'sm' },
+      });
+
+      // Non-enumerable __proto__ own property is rejected
+      const nonEnumProto = { darkMode: false, fontSize: 'md' };
+      Object.defineProperty(nonEnumProto, '__proto__', {
+        enumerable: false,
+        configurable: true,
+        value: { polluted: true },
+      });
+      const nonEnumRes = vaultConfigPolicy.validateLocalDisplayPreferences(nonEnumProto);
+      expect(nonEnumRes.ok).toBe(false);
+      if (!nonEnumRes.ok) {
+        expect(nonEnumRes.error.code).toBe('INVALID_INPUT');
+        expect(nonEnumRes.error.field).toBe('preferences');
+      }
+
+      // Boxed primitives (new Boolean / new String) are rejected
+      const boxedBool = Object(true);
+      const boxedStr = Object('md');
+      const boxedBoolRes = vaultConfigPolicy.validateLocalDisplayPreferences({
+        darkMode: boxedBool,
+        fontSize: 'md',
+      });
+      expect(boxedBoolRes.ok).toBe(false);
+      if (!boxedBoolRes.ok) {
+        expect(boxedBoolRes.error.code).toBe('INVALID_INPUT');
+        expect(boxedBoolRes.error.field).toBe('darkMode');
+      }
+      const boxedStrRes = vaultConfigPolicy.validateLocalDisplayPreferences({
+        darkMode: false,
+        fontSize: boxedStr,
+      });
+      expect(boxedStrRes.ok).toBe(false);
+      if (!boxedStrRes.ok) {
+        expect(boxedStrRes.error.code).toBe('INVALID_INPUT');
+        expect(boxedStrRes.error.field).toBe('fontSize');
+      }
+
+      // UTF-8 BOM prefix JSON fails JSON.parse cleanly with INVALID_INPUT (field=rawJson)
+      const bomRes = vaultConfigPolicy.parseLocalDisplayPreferencesJson(
+        '\uFEFF{"darkMode":true,"fontSize":"md"}',
+      );
+      expect(bomRes.ok).toBe(false);
+      if (!bomRes.ok) {
+        expect(bomRes.error.code).toBe('INVALID_INPUT');
+        expect(bomRes.error.field).toBe('rawJson');
+      }
+    });
+
+    it('[White-Box Falsification] WB-V26-02: frozen 入力受理と返却オブジェクトのミューテーション隔離を保証する', () => {
+      const frozenInput = Object.freeze({ darkMode: true, fontSize: 'lg' as const });
+      const res = vaultConfigPolicy.validateLocalDisplayPreferences(frozenInput);
+      expect(res.ok).toBe(true);
+      if (res.ok) {
+        const mutable = res.value as { darkMode: boolean; fontSize: string };
+        mutable.darkMode = false;
+        mutable.fontSize = 'sm';
+      }
+
+      // Mutating returned safe fallback never mutates DEFAULT_LOCAL_DISPLAY_PREFERENCES
+      const fallback = vaultConfigPolicy.resolveSafeLocalDisplayPreferences('{corrupt}') as {
+        darkMode: boolean;
+        fontSize: string;
+      };
+      fallback.darkMode = true;
+      fallback.fontSize = 'lg';
+      expect(DEFAULT_LOCAL_DISPLAY_PREFERENCES).toEqual({ darkMode: false, fontSize: 'md' });
+      expect(vaultConfigPolicy.resolveSafeLocalDisplayPreferences('{corrupt}')).toEqual({
+        darkMode: false,
+        fontSize: 'md',
+      });
     });
   });
 });

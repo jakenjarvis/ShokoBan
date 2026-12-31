@@ -11,6 +11,7 @@ import { defaultCryptoWorkerClient } from '../../adapters/crypto/cryptoWorkerCli
 import { triggerBrowserDownload } from '../../adapters/export/browserDownload';
 import type { FirestoreEncryptedChunkDoc } from '../../adapters/firebase/firebaseVaultGateway.contract';
 import { defaultB02IndexedDbVaultStore } from '../../adapters/storage/b02IndexedDbVaultStore';
+import { browserDisplayPreferenceStore } from '../../adapters/storage/browserDisplayPreferenceStore';
 import { defaultDropboxClient } from '../../adapters/storage/dropboxClient';
 import { defaultGoogleDriveClient } from '../../adapters/storage/googleDriveClient';
 import { indexedDbVaultStore } from '../../adapters/storage/indexedDbVaultStore';
@@ -39,6 +40,7 @@ import type {
   VaultBackupImportResult,
   VaultKeyHeader,
 } from '../contracts';
+import { applyDisplayPreferencePatch } from '../services/displayPreferenceLifecycle';
 import { vaultBackupSerializer } from '../services/vaultBackupSerializer';
 import { vaultKeyLifecycleService } from '../services/vaultKeyLifecycleService';
 import type { UiFeedbackSliceResult } from './useUiFeedbackSlice';
@@ -3491,9 +3493,33 @@ export function useSyncSlice(deps: SyncSliceDeps): SyncSliceResult {
         >
       >,
     ) => {
-      await commitGlobalData((g) => ({ ...g, ...patch }));
+      const hasDisplayPatch = patch.darkMode !== undefined || patch.fontSize !== undefined;
+      const isVaultWritable =
+        isUnlocked && Boolean(headerRef.current ?? header) && Boolean(keyRingRef.current.glk);
+
+      if (!isVaultWritable) {
+        if (!hasDisplayPatch) {
+          return;
+        }
+        const displayOnlyPatch: Partial<GlobalVaultPayload> = {
+          ...(patch.darkMode !== undefined ? { darkMode: patch.darkMode } : {}),
+          ...(patch.fontSize !== undefined ? { fontSize: patch.fontSize } : {}),
+        };
+        const updated = applyDisplayPreferencePatch(
+          globalDataRef.current,
+          displayOnlyPatch,
+          browserDisplayPreferenceStore,
+        );
+        globalDataRef.current = updated;
+        setGlobalData(updated);
+        return;
+      }
+
+      await commitGlobalData((g) =>
+        applyDisplayPreferencePatch(g, patch, browserDisplayPreferenceStore),
+      );
     },
-    [commitGlobalData],
+    [isUnlocked, header, headerRef, keyRingRef, globalDataRef, setGlobalData, commitGlobalData],
   );
 
   return {

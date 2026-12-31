@@ -1,4 +1,4 @@
-# IF定義書: D-30 VaultConfigPolicy (Rev.5)
+# IF定義書: D-30 VaultConfigPolicy (Rev.6)
 
 > 共通型定義: [`00-common-contracts.md`](./00-common-contracts.md) / 責務原本: [`docs/RESPONSIBILITY_DESIGN.md`](../RESPONSIBILITY_DESIGN.md)
 
@@ -7,11 +7,12 @@
 - **所属抽象層**: `pure-logic-boundary`
 - **プロジェクトサブ層**: `domain-config`
 - **目標契約ファイル**: `src/domain/config/vaultConfigPolicy.contract.ts`
-- **選択理由**: 4運用モード・Argon2id 安全下限・自動ロック時間（Zeroize プリセット・再認証タイマーとの役割対比説明）・バックグラウンド時自動ロックポリシー（`disabled`/`immediate`/`1m`/`5m`）・再認証有効時間・保護操作別パスフレーズ要否・ロック方式区別・テーマ緩速切替時間・3段階フォントサイズ・BYO Firebase 公開設定の構造制約を、Firebase 初期化や UI 状態から分離して厳密検証するため。
-- **責務の要約**: 金庫運用設定（Mode A/B/C-1/C-2 遷移制約、Argon2id メモリ/反復安全下限、自動ロック時間範囲・5 段階プリセット定義・再認証タイマーとの役割比較説明、バックグラウンド時自動ロック 4 段階ポリシー `disabled`/`immediate`/`1m`/`5m`［既定 `5m`・旧データフォールバック `5m`］の定義・検証・経過時間ロック判定、マスターパスフレーズ再認証猶予プリセット `always`/`5m`/`15m`/`30m`/`until-lock` の有効性・全方向パスフレーズ不要の遷移判定・保護操作別パスフレーズ要否判定、画面隠しカバーと完全ロックの定義、配色テーマ約5秒緩速切替タイミング、3段階フォントサイズ、BYO Firebase 公開設定構造）を検証・正規化する。
+- **選択理由**: 4運用モード・Argon2id 安全下限・自動ロック時間（Zeroize プリセット・再認証タイマーとの役割対比説明）・バックグラウンド時自動ロックポリシー（`disabled`/`immediate`/`1m`/`5m`）・再認証有効時間・保護操作別パスフレーズ要否・ロック方式区別・テーマ緩速切替時間・3段階フォントサイズ（正本カタログ＋未解錠非機密表示プリファレンスの厳格 2 項目検証/正規化/シリアライズ）・BYO Firebase 公開設定の構造制約を、Firebase 初期化やブラウザ `localStorage` I/O・UI 状態から分離して厳密検証するため。
+- **責務の要約**: 金庫運用設定（Mode A/B/C-1/C-2 遷移制約、Argon2id メモリ/反復安全下限、自動ロック時間範囲・5 段階プリセット定義・再認証タイマーとの役割比較説明、バックグラウンド時自動ロック 4 段階ポリシー `disabled`/`immediate`/`1m`/`5m`［既定 `5m`・旧データフォールバック `5m`］の定義・検証・経過時間ロック判定、マスターパスフレーズ再認証猶予プリセット `always`/`5m`/`15m`/`30m`/`until-lock` の有効性・全方向パスフレーズ不要の遷移判定・保護操作別パスフレーズ要否判定、画面隠しカバーと完全ロックの定義、配色テーマ約5秒緩速切替タイミング、3段階フォントサイズ正本カタログ・未解錠非機密表示プリファレンス 2 項目限定の検証/JSON 解析/シリアライズ、BYO Firebase 公開設定構造）を検証・正規化する。
 - **非責務 (Non-Responsibilities)**:
   - Firebase SDK 初期化・認証・オーナーロック通信（`B-06` の責務）
-  - 設定ファイルの永続化（`B-02` の責務）
+  - 暗号化設定ファイルの永続化（`B-02` の責務）
+  - ブラウザ `localStorage` I/O の直接読み書き（`B-17` の責務）
   - SSRF URL 検証（`D-31` の責務）
 
 ## 2. 契約 (Contract)
@@ -20,6 +21,36 @@
 export type FontSizePreset = 'small-14' | 'medium-16' | 'large-19';
 
 export type RootFontSizePx = 14 | 16 | 19;
+
+export type DisplayFontSizeKey = 'sm' | 'md' | 'lg';
+
+export interface DisplayFontSizeOptionDescriptor {
+  readonly key: DisplayFontSizeKey;
+  readonly preset: FontSizePreset;
+  readonly px: RootFontSizePx;
+  readonly label: string;
+  readonly shortLabel: string;
+}
+
+export const DISPLAY_FONT_SIZE_CATALOG: readonly DisplayFontSizeOptionDescriptor[] = [
+  { key: 'sm', preset: 'small-14', px: 14, label: '小（14px）', shortLabel: '小 14px' },
+  { key: 'md', preset: 'medium-16', px: 16, label: '標準（16px）', shortLabel: '標準 16px' },
+  { key: 'lg', preset: 'large-19', px: 19, label: '大（19px）', shortLabel: '大 19px' },
+] as const;
+
+export const DISPLAY_PREFERENCE_STORAGE_KEY = 'shokoban.display_prefs.v1' as const;
+
+export interface LocalDisplayPreferences {
+  readonly darkMode: boolean;
+  readonly fontSize: DisplayFontSizeKey;
+}
+
+export const DEFAULT_LOCAL_DISPLAY_PREFERENCES: LocalDisplayPreferences = {
+  darkMode: false,
+  fontSize: 'md',
+} as const;
+
+export const LOCAL_DISPLAY_PREFERENCES_MAX_JSON_LENGTH = 1024 as const;
 
 export const ARGON2_MEMORY_KIB_BOUNDS = {
   min: 32768,
@@ -236,6 +267,15 @@ export interface VaultConfigPolicy {
   classifyArgon2Preset(params: Argon2Params): Result<Argon2PresetId>;
   validateAutoLockMinutes(minutes: number): Result<number>;
   validateFontSizePreset(preset: unknown): Result<ResolvedFontSizePreset>;
+  listDisplayFontSizeOptions(): readonly DisplayFontSizeOptionDescriptor[];
+  validateDisplayFontSizeKey(raw: unknown): Result<DisplayFontSizeKey>;
+  resolveDisplayFontSizePx(key: DisplayFontSizeKey): Result<RootFontSizePx>;
+  toFontSizePreset(key: DisplayFontSizeKey): Result<FontSizePreset>;
+  fromFontSizePreset(preset: FontSizePreset): Result<DisplayFontSizeKey>;
+  validateLocalDisplayPreferences(raw: unknown): Result<LocalDisplayPreferences>;
+  parseLocalDisplayPreferencesJson(rawJson: string): Result<LocalDisplayPreferences>;
+  serializeLocalDisplayPreferences(prefs: LocalDisplayPreferences): Result<string>;
+  resolveSafeLocalDisplayPreferences(rawJson: string | null | undefined): LocalDisplayPreferences;
   listAutoLockPresets(): readonly AutoLockPresetDescriptor[];
   listBackgroundLockPolicies(): readonly BackgroundLockPolicyDescriptor[];
   validateBackgroundLockPolicy(raw: unknown): Result<BackgroundLockPolicy>;
@@ -255,10 +295,10 @@ export interface VaultConfigPolicy {
   resolveThemeTransitionTiming(prefersReducedMotion: boolean): ResolvedThemeTransitionTiming;
 }
 ```
-- **入力 (Inputs)**: 金庫設定オブジェクト、BYO Firebase 公開設定入力、端末メモリ目安（任意）、カスタム Argon2id パラメータ、自動ロック分数、バックグラウンド自動ロックポリシー値・非表示開始時刻・現在時刻、フォントサイズプリセット、マスターパスフレーズ再認証プリセット、再認証有効判定入力、再認証ポリシー変更前後プリセット、保護操作別再認証判定入力（`ProtectedActionReauthInput`）、視覚効果軽減フラグ（`prefersReducedMotion`）。
-- **出力 (Outputs)**: 検証・正規化済設定、安全下限保証 Argon2id パラメータ、Argon2id プリセット定義・分類、自動ロック分数、自動ロック 5 段階プリセット定義（`AutoLockPresetDescriptor[]`）、バックグラウンド自動ロック 4 段階ポリシー一覧（`BackgroundLockPolicyDescriptor[]`）・検証結果・ロック要否判定（`BackgroundLockEvaluation`）、自動ロックと再認証タイマーの役割比較説明（`SecurityTimerRoleComparison`）、フォントサイズ・ピクセル値、再認証プリセット一覧・検証結果・有効性、再認証遷移要件（全方向 `requiresPassphraseConfirmation: false`）、保護操作別再認証判定（`ProtectedActionReauthDecision`）、ロック方式 2 種記述子（`LockModeDescriptor[]`）、テーマ緩速切替タイミング（`ResolvedThemeTransitionTiming`）。
+- **入力 (Inputs)**: 金庫設定オブジェクト、BYO Firebase 公開設定入力、端末メモリ目安（任意）、カスタム Argon2id パラメータ、自動ロック分数、バックグラウンド自動ロックポリシー値・非表示開始時刻・現在時刻、フォントサイズプリセット／表示キー（`DisplayFontSizeKey`）、未解錠ローカル表示プリファレンスオブジェクト／JSON 文字列、マスターパスフレーズ再認証プリセット、再認証有効判定入力、再認証ポリシー変更前後プリセット、保護操作別再認証判定入力（`ProtectedActionReauthInput`）、視覚効果軽減フラグ（`prefersReducedMotion`）。
+- **出力 (Outputs)**: 検証・正規化済設定、安全下限保証 Argon2id パラメータ、Argon2id プリセット定義・分類、自動ロック分数、自動ロック 5 段階プリセット定義（`AutoLockPresetDescriptor[]`）、バックグラウンド自動ロック 4 段階ポリシー一覧（`BackgroundLockPolicyDescriptor[]`）・検証結果・ロック要否判定（`BackgroundLockEvaluation`）、自動ロックと再認証タイマーの役割比較説明（`SecurityTimerRoleComparison`）、フォントサイズ正本カタログ・ピクセル値・相互変換結果、非機密 2 項目限定の正規化済 `LocalDisplayPreferences` および最小 JSON 文字列、再認証プリセット一覧・検証結果・有効性、再認証遷移要件（全方向 `requiresPassphraseConfirmation: false`）、保護操作別再認証判定（`ProtectedActionReauthDecision`）、ロック方式 2 種記述子（`LockModeDescriptor[]`）、テーマ緩速切替タイミング（`ResolvedThemeTransitionTiming`）。
 - **想定内エラー (Result Errors)**:
-  - `INVALID_INPUT`: Argon2id 安全下限割れ/上限超過、`autoLockMinutes` 範囲外、`backgroundLockPolicy` 規定外、`evaluateBackgroundLock` での規定外 `policy`・非有限/負数/非整数タイムスタンプ・未来の `hiddenSinceEpochMs > nowEpochMs`、`fontSize` 規定外、`reauthTimeoutPreset` 規定外、`evaluateReauthSessionValid` / `evaluateProtectedActionReauth` での不正 `action`・非有限/負数タイムスタンプ・未来時刻（`lastVerifiedAtMs > nowEpochMs`）、Mode C-1 の `byoFirebase` 欠落・不正形式・秘密鍵誤貼付。
+  - `INVALID_INPUT`: Argon2id 安全下限割れ/上限超過、`autoLockMinutes` 範囲外、`backgroundLockPolicy` 規定外、`evaluateBackgroundLock` での規定外 `policy`・非有限/負数/非整数タイムスタンプ・未来の `hiddenSinceEpochMs > nowEpochMs`、`fontSize` / `DisplayFontSizeKey` 規定外、`validateLocalDisplayPreferences` / `parseLocalDisplayPreferencesJson` / `serializeLocalDisplayPreferences` での非オブジェクト・配列・`null`・プロトタイプ汚染キー（`__proto__`/`constructor`/`prototype`）・非 boolean `darkMode`・不正 `fontSize`・不正 JSON・`LOCAL_DISPLAY_PREFERENCES_MAX_JSON_LENGTH`（1024 文字）超過、`reauthTimeoutPreset` 規定外、`evaluateReauthSessionValid` / `evaluateProtectedActionReauth` での不正 `action`・非有限/負数タイムスタンプ・未来時刻（`lastVerifiedAtMs > nowEpochMs`）、Mode C-1 の `byoFirebase` 欠落・不正形式・秘密鍵誤貼付。
 
 ## 3. 外部コンテキストと内部不変条件の二分法
 ### 3.1 外部コンテキスト（呼び出し元が保証すべき事前条件）
@@ -295,14 +335,22 @@ export interface VaultConfigPolicy {
   - `resolveThemeTransitionTiming(false)` は `{ durationMs: 4800, cleanupMs: 5100, reducedMotion: false }`（約 5 秒かけて緩やかに明暗切替）を返す。
   - `resolveThemeTransitionTiming(true)` は `{ durationMs: 300, cleanupMs: 400, reducedMotion: true }` を返す。
   - いずれの場合も常に `cleanupMs > durationMs` を満たす。
+- **未解錠非機密表示プリファレンス ＆ 3 段階フォントサイズ正本カタログ不変条件（Rev.6・`REQ-189`）**:
+  - `DisplayFontSizeKey`（`'sm' | 'md' | 'lg'`）は `src/domain/contracts.ts` の `FontSizeScale` と構造的に 100% 同一互換であり、ストア・UI 層で暗黙キャストなしに相互代入できる。
+  - `listDisplayFontSizeOptions()` は `DISPLAY_FONT_SIZE_CATALOG`（`sm`: 14px / `md`: 16px / `lg`: 19px）の 3 件を決定論的昇順で返し、全項目は内部管理 ID を含まない平易な日本語ラベルを持ち、`toFontSizePreset` ⇄ `fromFontSizePreset` および `resolveDisplayFontSizePx` は全 3 件で可逆かつ `FONT_SIZE_PRESET_PX` と 100% 一致する。不正な `DisplayFontSizeKey` / `FontSizePreset` 入力時は `INVALID_INPUT`（`field: 'fontSize'`）を返す。
+  - `validateLocalDisplayPreferences(raw)` はプレーンオブジェクト（`raw !== null && typeof raw === 'object' && !Array.isArray(raw)`）であることを検証（違反時 `INVALID_INPUT`, `field: 'preferences'`）したうえで、固有キー（`Object.keys(raw)` / `Object.prototype.hasOwnProperty.call`）に `'__proto__'` / `'constructor'` / `'prototype'` が含まれる場合は `INVALID_INPUT`（`field: 'preferences'`）で拒否する。続けて `typeof darkMode === 'boolean'`（違反時 `field: 'darkMode'`）および `fontSize` が `'sm' | 'md' | 'lg'`（違反時 `field: 'fontSize'`）を厳密検証し、返却値は **厳密に `{ darkMode, fontSize }` の 2 キーのみ** を持つ新規オブジェクトへ正規化して余剰・未知・PII フィールドを一切持ち越さない。
+  - `parseLocalDisplayPreferencesJson(rawJson)` は非文字列・トリム後空文字・`LOCAL_DISPLAY_PREFERENCES_MAX_JSON_LENGTH`（1024 文字）超過・不正 JSON を `INVALID_INPUT`（`field: 'rawJson'`）で拒否する。`JSON.parse` は `'{"__proto__":{},"darkMode":true,"fontSize":"md"}'` 等に対し固有プロパティ `'__proto__'` を生成するため、パース直後に `Object.prototype.hasOwnProperty.call(parsed, '__proto__' | 'constructor' | 'prototype')` を含む `validateLocalDisplayPreferences(parsed)` を必ず適用する。
+  - `serializeLocalDisplayPreferences(prefs)` は `validateLocalDisplayPreferences(prefs)` を通過した非機密 2 項目のみを `JSON.stringify({ darkMode, fontSize })` として出力する（実行時 `as any` で事案名や秘密鍵プロパティが付与されていても 1 バイトも平文 JSON へ出力しない）。
+  - `resolveSafeLocalDisplayPreferences(rawJson)` は例外を一切投げない全関数であり、有効な JSON 時は正規化済 2 項目を、未設定（`null`/`undefined`）または不正/破損/超過時は `DEFAULT_LOCAL_DISPLAY_PREFERENCES`（`{ darkMode: false, fontSize: 'md' }`）の新しいコピーを返す。
 
 ## 4. 依存と交換境界
 - **協調部品 (Collaborators)**: なし。
-- **交換境界**: 将来的な暗号 KDF 基準引き上げや保護操作種別・再認証/自動ロック/バックグラウンド自動ロックポリシー拡張時に本部品のみ更新する。
+- **交換境界**: 将来的な暗号 KDF 基準引き上げや保護操作種別・再認証/自動ロック/バックグラウンド自動ロックポリシー・非機密表示プリファレンス項目拡張時に本部品のみ更新する。
 
 ## 5. 設計判断の来歴（Provenance）
-- **棄却された責務境界の候補**: ①〜④ Rev.4 記載のとおり。⑤ バックグラウンド自動ロックの 4 段階選択肢・猶予時間判定を `useSessionSlice.ts` や `AppShell.tsx` へハードコード分散させる案（`REQ-140` 検討）。
-- **棄却理由**: ⑤ `金庫・セキュリティ` 画面とグローバルヘッダーの自動ロックメニュー双方で同一 4 段階ポリシー（`disabled`/`immediate`/`1m`/`5m`）・説明文・時間境界判定を共有し、暗黙 `Date.now()` ゼロの純粋関数で境界値検証するため `D-30` Rev.5 へ統合した。
+- **棄却された責務境界の候補**: ①〜④ Rev.4 記載のとおり。⑤ バックグラウンド自動ロックの 4 段階選択肢・猶予時間判定を `useSessionSlice.ts` や `AppShell.tsx` へハードコード分散させる案（`REQ-140` 検討）。⑥ 未解錠表示設定の検証・正規化を新規ドメイン部品 `D-38` として独立切り出しする案、または `D-33` `WORKSPACE_PREF_STORAGE_KEYS` へ混在させる案（`REQ-189` 検討）。
+- **棄却理由**: ⑤ `金庫・セキュリティ` 画面とグローバルヘッダーの自動ロックメニュー双方で同一 4 段階ポリシー（`disabled`/`immediate`/`1m`/`5m`）・説明文・時間境界判定を共有し、暗黙 `Date.now()` ゼロの純粋関数で境界値検証するため `D-30` Rev.5 へ統合した。⑥ テーマ・3 段階フォントサイズの定義責務はすでに `D-30` に帰属しており、薄いラッパ `D-38` を新設するより `D-30` Rev.6 へ統合する方が責務凝集度が高く、また `D-33` の 7 ストレージキーは解錠後ワークスペース局所レイアウト専用であるため、`DISPLAY_PREFERENCE_STORAGE_KEY` を `D-30` に正本配置し、ブラウザ `localStorage` I/O 境界のみ `B-17` へ分離した。
+- **v2.6 Phase 3 リファクタリング記録（F-02 / F-03 解消）**: `DisplayFontSizeKey` と `src/domain/contracts.ts` `FontSizeScale` の構造同一互換を明記し、`validateLocalDisplayPreferences` / `parseLocalDisplayPreferencesJson` / `serializeLocalDisplayPreferences` のエラー `field` 名（`preferences`/`darkMode`/`fontSize`/`rawJson`）および `JSON.parse` 固有 `__proto__` キー検査規則を確定した。
 
-## 6. ステータス（v1.8 Rev.5）
-- **現在フェーズ**: v1.8 Rev.5 **Phase 9 検収済**（Phase 2 再監査 10/10 Pass・Phase 8 全自動検証通過・Phase 9 検収合格）。
+## 6. ステータス（v2.6 Rev.6）
+- **現在フェーズ**: v2.6 Rev.6 Phase 3（IFリファクタリング完了・Phase 2 再監査待ち）。

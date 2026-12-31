@@ -3,15 +3,19 @@
  * SSOT: docs/interfaces/B10-court-pdf-export-adapter.md
  * テスト設計: docs/test-designs/batch4-legal-output-sync-share.md (B-10)
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import path from 'node:path';
 import { PDFDocument } from 'pdf-lib';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as courtPdfModule from '../courtPdfExportAdapter';
 import { courtPdfExportAdapter } from '../courtPdfExportAdapter';
-import type {
-  CourtPdfExportAdapter,
-  CourtPdfExportAdapterDeps,
-  PdfExhibitPageInput,
+import {
+  BIZ_UDP_GOTHIC_FONT_FAMILY,
+  BIZ_UDP_GOTHIC_PUBLIC_FONT_URL,
+  BIZ_UDP_GOTHIC_REPO_RELATIVE_PATH,
+  type CourtPdfExportAdapter,
+  type CourtPdfExportAdapterDeps,
+  type PdfExhibitPageInput,
 } from '../courtPdfExportAdapter.contract';
 
 // 1x1 白色 PNG（有効な PNG シグネチャ・IHDR・IDAT・IEND）
@@ -650,10 +654,10 @@ describe('B-10: CourtPdfExportAdapter', () => {
     });
   });
 
-  describe('[Wave 6] 日本語 Unicode フォント埋込（@pdf-lib/fontkit）＆ 透明 OCR 層', () => {
-    const SYSTEM_JP_FONT_BYTES = new Uint8Array(
-      readFileSync('/usr/share/fonts/truetype/unifont/unifont_sample.ttf'),
-    );
+  describe('[Wave 6 / v2.6 BUG-03] 日本語 Unicode フォント埋込（BIZ UDPGothic + @pdf-lib/fontkit）＆ 透明 OCR 層', () => {
+    const REPO_ROOT = process.cwd();
+    const getBundledJpFontBytes = (): Uint8Array =>
+      new Uint8Array(readFileSync(path.join(REPO_ROOT, BIZ_UDP_GOTHIC_REPO_RELATIVE_PATH)));
 
     const makeBaseSubmissionInput = (pages: readonly PdfExhibitPageInput[]) => ({
       caseTitle: '山田太郎 報酬請求事件',
@@ -681,7 +685,7 @@ describe('B-10: CourtPdfExportAdapter', () => {
       // Arrange
       const adapter = courtPdfModule.createCourtPdfExportAdapter({
         unicodeFontProvider: {
-          loadJapaneseFontBytes: async () => SYSTEM_JP_FONT_BYTES,
+          loadJapaneseFontBytes: async () => getBundledJpFontBytes(),
         },
       });
 
@@ -783,7 +787,7 @@ describe('B-10: CourtPdfExportAdapter', () => {
       // Arrange
       const adapter = courtPdfModule.createCourtPdfExportAdapter({
         unicodeFontProvider: {
-          loadJapaneseFontBytes: async () => SYSTEM_JP_FONT_BYTES,
+          loadJapaneseFontBytes: async () => getBundledJpFontBytes(),
         },
       });
       const longOcrText = Array.from(
@@ -816,6 +820,240 @@ describe('B-10: CourtPdfExportAdapter', () => {
       expect(longRes.ok).toBe(true);
       expect(leakRes.ok).toBe(false);
       if (!leakRes.ok) expect(leakRes.error.code).toBe('INVARIANT_VIOLATION');
+    });
+
+    describe('[v2.6 Rev.2 REQ-191] BIZ UDPGothic 3 者統一・同一オリジンガード (B10-V26-C01..C04, B10-V26-F01..F04)', () => {
+      afterEach(() => {
+        vi.unstubAllGlobals();
+        vi.restoreAllMocks();
+      });
+
+      it('[Confirmation] B10-V26-C01: BIZ_UDP_GOTHIC_* 公開 3 定数が契約仕様値と完全一致する', () => {
+        expect(BIZ_UDP_GOTHIC_FONT_FAMILY).toBe('BIZ UDPGothic');
+        expect(BIZ_UDP_GOTHIC_PUBLIC_FONT_URL).toBe('/fonts/BIZUDPGothic-Regular.ttf');
+        expect(BIZ_UDP_GOTHIC_REPO_RELATIVE_PATH).toBe('public/fonts/BIZUDPGothic-Regular.ttf');
+        expect(courtPdfModule.BIZ_UDP_GOTHIC_FONT_FAMILY).toBe('BIZ UDPGothic');
+        expect(courtPdfModule.BIZ_UDP_GOTHIC_PUBLIC_FONT_URL).toBe(
+          '/fonts/BIZUDPGothic-Regular.ttf',
+        );
+        expect(courtPdfModule.BIZ_UDP_GOTHIC_REPO_RELATIVE_PATH).toBe(
+          'public/fonts/BIZUDPGothic-Regular.ttf',
+        );
+      });
+
+      it('[Confirmation] B10-V26-C02: createBrowserJapaneseFontProvider() 既定引数が /fonts/BIZUDPGothic-Regular.ttf を 1 回のみ fetch しキャッシュ返却する', async () => {
+        // Arrange
+        const payload = new Uint8Array([0x00, 0x01, 0x00, 0x00, 0x42, 0x49, 0x5a]);
+        const fetchMock = vi.fn(async () => ({
+          ok: true,
+          arrayBuffer: async () => payload.buffer.slice(0),
+        }));
+        vi.stubGlobal('fetch', fetchMock);
+        const provider = courtPdfModule.createBrowserJapaneseFontProvider();
+
+        // Act
+        const first = await provider.loadJapaneseFontBytes();
+        const second = await provider.loadJapaneseFontBytes();
+
+        // Assert
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock).toHaveBeenCalledWith(BIZ_UDP_GOTHIC_PUBLIC_FONT_URL);
+        expect(first).toEqual(payload);
+        expect(second).toEqual(payload);
+      });
+
+      it('[Confirmation] B10-V26-C03: createBrowserJapaneseFontProvider は明示的な同一オリジン相対パス (/fonts/alt.ttf) を受理する', async () => {
+        // Arrange
+        const payload = new Uint8Array([0x00, 0x01, 0x00, 0x00]);
+        const fetchMock = vi.fn(async () => ({
+          ok: true,
+          arrayBuffer: async () => payload.buffer.slice(0),
+        }));
+        vi.stubGlobal('fetch', fetchMock);
+        const provider = courtPdfModule.createBrowserJapaneseFontProvider('/fonts/alt.ttf');
+
+        // Act
+        const bytes = await provider.loadJapaneseFontBytes();
+
+        // Assert
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock).toHaveBeenCalledWith('/fonts/alt.ttf');
+        expect(bytes).toEqual(payload);
+      });
+
+      it('[Confirmation] B10-V26-C04: 同梱 BIZUDPGothic-Regular.ttf で提出 PDF と支払計算書 PDF を日本語埋込・メタデータ全空で生成する', async () => {
+        // Arrange
+        const bundledBytes = getBundledJpFontBytes();
+        const adapter = courtPdfModule.createCourtPdfExportAdapter({
+          unicodeFontProvider: {
+            loadJapaneseFontBytes: async () => bundledBytes,
+          },
+        });
+
+        // Act
+        const subRes = await adapter.generateSubmissionPdf(
+          makeBaseSubmissionInput([
+            {
+              pageNumber: 1,
+              processingMode: 'preserve-with-transparent-ocr-layer',
+              originalPageImageOrPdfBytes: MINIMAL_VALID_PNG,
+              transparentOcrText: '敷金返還請求書面の送付経緯記録（BIZ UDPGothic 確認）',
+            },
+          ]),
+        );
+        const payRes = await adapter.generatePaymentStatementPdf({
+          title: '敷金返還・遅延損害金 計算書',
+          subtitle: '架空・賃貸敷金返還整理サンプル事案',
+          summaryLines: ['請求元金合計: 180,000円', '遅延損害金: 4,931円'],
+          tableLines: ['2026-03-31 | 退去明渡 | 180,000円'],
+          disclaimerNote: '本計算書は参考試算です。',
+        });
+
+        // Assert
+        expect(subRes.ok).toBe(true);
+        expect(payRes.ok).toBe(true);
+        if (!subRes.ok || !payRes.ok) return;
+
+        for (const pdfBytes of [subRes.value, payRes.value]) {
+          const latin1 = new TextDecoder('latin1').decode(pdfBytes);
+          expect(latin1.startsWith('%PDF-')).toBe(true);
+          expect(latin1).toContain('/Type /FontDescriptor');
+          expect(latin1).toContain('/ToUnicode');
+          const doc = await PDFDocument.load(pdfBytes, { updateMetadata: false });
+          expect(doc.getTitle() ?? '').toBe('');
+          expect(doc.getAuthor() ?? '').toBe('');
+          expect(doc.getSubject() ?? '').toBe('');
+          expect(doc.getCreator() ?? '').toBe('');
+          expect(doc.getProducer() ?? '').toBe('');
+        }
+      });
+
+      it.each([
+        'https://evil.example/f.ttf',
+        'http://localhost/f.ttf',
+        '//cdn.example/f.ttf',
+        'data:font/ttf;base64,AAAA',
+        '',
+        '   ',
+        'fonts/relative.ttf',
+      ])(
+        '[Falsification #1/#4/#11] B10-V26-F01: createBrowserJapaneseFontProvider(%j) は外部/不正 URL を拒否し fetch 0 回で null を返す',
+        async (unsafeUrl) => {
+          // Arrange
+          const fetchMock = vi.fn(async () => ({
+            ok: true,
+            arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer,
+          }));
+          vi.stubGlobal('fetch', fetchMock);
+          const provider = courtPdfModule.createBrowserJapaneseFontProvider(unsafeUrl);
+
+          // Act
+          const first = await provider.loadJapaneseFontBytes();
+          const second = await provider.loadJapaneseFontBytes();
+
+          // Assert
+          expect(first).toBeNull();
+          expect(second).toBeNull();
+          expect(fetchMock).toHaveBeenCalledTimes(0);
+        },
+      );
+
+      it('[Falsification #6/#8] B10-V26-F02: fetch HTTP 404/500・空 ArrayBuffer(0)・ネットワーク拒否時に例外を投げず null を返す', async () => {
+        const scenarios: readonly (() => Promise<unknown>)[] = [
+          async () => ({ ok: false, status: 404, arrayBuffer: async () => new ArrayBuffer(0) }),
+          async () => ({ ok: false, status: 500, arrayBuffer: async () => new ArrayBuffer(0) }),
+          async () => ({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(0) }),
+          async () => {
+            throw new TypeError('network failed');
+          },
+        ];
+        for (const impl of scenarios) {
+          vi.stubGlobal('fetch', vi.fn(impl));
+          const provider = courtPdfModule.createBrowserJapaneseFontProvider();
+          await expect(provider.loadJapaneseFontBytes()).resolves.toBeNull();
+        }
+      });
+
+      it('[Falsification #7] B10-V26-F03: generatePaymentStatementPdf でも空/破損フォント時にサイレント Helvetica 落下せず EXTERNAL_IO_ERROR を返す', async () => {
+        const badPayloads = [new Uint8Array(0), new Uint8Array([1, 2, 3, 4])];
+        for (const bytes of badPayloads) {
+          const adapter = courtPdfModule.createCourtPdfExportAdapter({
+            unicodeFontProvider: {
+              loadJapaneseFontBytes: async () => bytes,
+            },
+          });
+          const res = await adapter.generatePaymentStatementPdf({
+            title: '支払計算書',
+            subtitle: 'テスト',
+            summaryLines: ['合計: 10,000円'],
+            tableLines: ['2026-04-01 | 10,000円'],
+          });
+          expect(res.ok).toBe(false);
+          if (!res.ok) {
+            expect(res.error.code).toBe('EXTERNAL_IO_ERROR');
+          }
+        }
+      });
+
+      it('[Falsification #2/#10/#11] B10-V26-F04: 同梱 BIZUDPGothic-Regular.ttf が Workbox 8MB 未満で存在し、旧 unifont_jp.ttf と OS 固有パス参照が 0 件である', () => {
+        const bizFontPath = path.join(REPO_ROOT, BIZ_UDP_GOTHIC_REPO_RELATIVE_PATH);
+        const legacyFontPath = path.join(REPO_ROOT, 'public/fonts/unifont_jp.ttf');
+
+        expect(existsSync(bizFontPath)).toBe(true);
+        const sizeBytes = statSync(bizFontPath).size;
+        expect(sizeBytes).toBeGreaterThan(0);
+        expect(sizeBytes).toBeLessThan(8 * 1024 * 1024);
+        expect(existsSync(legacyFontPath)).toBe(false);
+
+        const adapterSrc = readFileSync(
+          path.join(REPO_ROOT, 'src/adapters/export/courtPdfExportAdapter.ts'),
+          'utf8',
+        );
+        expect(adapterSrc).not.toContain('unifont_jp.ttf');
+        expect(adapterSrc).not.toContain('/usr/share/fonts');
+      });
+
+      it.each([
+        '/\\evil.example/f.ttf',
+        '/\r\nHost: evil.example',
+        '/fonts/biz.ttf\0.png',
+        '  //evil.example/f.ttf  ',
+        'javascript:alert(1)',
+      ])(
+        '[White-Box Falsification] WB-V26-05: URL パーサ混乱ペイロード (%j) で fetch を 0 回に抑止し null をキャッシュする',
+        async (maliciousUrl) => {
+          const fetchMock = vi.fn(async () => ({
+            ok: true,
+            arrayBuffer: async () => new Uint8Array([0, 1, 0, 0]).buffer,
+          }));
+          vi.stubGlobal('fetch', fetchMock);
+          const provider = courtPdfModule.createBrowserJapaneseFontProvider(maliciousUrl);
+
+          await expect(provider.loadJapaneseFontBytes()).resolves.toBeNull();
+          await expect(provider.loadJapaneseFontBytes()).resolves.toBeNull();
+          expect(fetchMock).toHaveBeenCalledTimes(0);
+        },
+      );
+
+      it('[White-Box Falsification] WB-V26-06: generateChartPdf でも空/破損フォント時にサイレント Helvetica 落下せず EXTERNAL_IO_ERROR を返す', async () => {
+        for (const badBytes of [new Uint8Array(0), new Uint8Array([0xde, 0xad, 0xbe, 0xef])]) {
+          const adapter = courtPdfModule.createCourtPdfExportAdapter({
+            unicodeFontProvider: {
+              loadJapaneseFontBytes: async () => badBytes,
+            },
+          });
+          const res = await adapter.generateChartPdf({
+            title: '関係マップ出力テスト',
+            subtitle: '架空事案',
+            svgOrPngBytes: MINIMAL_VALID_PNG,
+            relationSummaryLines: ['当事者A -> 相手方管理会社B: 敷金返還請求'],
+          });
+          expect(res.ok).toBe(false);
+          if (!res.ok) {
+            expect(res.error.code).toBe('EXTERNAL_IO_ERROR');
+          }
+        }
+      });
     });
   });
 });

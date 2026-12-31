@@ -2174,3 +2174,17 @@ Phase 2 再監査（10 / 10 Pass）で確定した `D-33 Rev.7`（[`D33-workspac
   - **Phase 4B（Black-Box Falsification テスト設計・完了）**: 45 ケース（`D37-F01〜F12`, `D33-F01〜F05`, `U17-F01〜U27-F03`, `U04/06/07/14/15-F*`, `V25-F01〜F09`）— 11 項目エッジケース全数監査＋`security_spec.md` 5 大不変条件・Dirty Dozen 12 攻撃非回帰（`V25-F09`）＋外部コンテキスト除外原則明記＋Mutation Testing 14 主要欠陥ミュータント殺傷確認済。
   - **Phase 4C（UX/UI 検証テスト＆チェックリスト設計・完了）**: 4 層自動 UX/UI マトリクス（層 1: 19 部品×8 状態 `UXL1-01〜19` / 層 2: 移行対象全 25 親コンテナ `UXL2-01〜25` / 層 3: 全 10 UX ジャーニー `UXL3-01〜10` / 層 4: `[UI/FOUNDATION-ONLY]` 含む 10 種機械監査 `UXL4-01〜10`）＋ Phase 0C 全 55 行（新 11＋移行 25＋v2.6 台帳 17＋対象外 2）7 列構造化 1 対 1 検収チェックリスト＋横断品質 12 項目（`UXQ-01〜12`）＋対象テスト計 23 ファイル確定済。
 
+---
+
+### 41. v2.6 既知不具合 3 件修正・画面/PDF/テスト `BIZ UDPGothic` 統一・実ブラウザ視覚品質検証スイート全面拡充・README ギャラリー導線（`REQ-189〜REQ-193`）
+
+- **詳細テスト設計書（Stage A Confirmation → Stage B Black-Box Falsification → Stage B-2 UX/UI 5 層＆56 行検収チェックリスト）**: [`docs/test-designs/v26-visual-verify-and-defect-remediation.md`](./test-designs/v26-visual-verify-and-defect-remediation.md)
+- **対応 CHANGE 仕様**: [`docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation.md`](./changes/CHANGE-v2.6-visual-verify-and-defect-remediation.md)（`AC-01〜AC-08`） / [`docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation-ux-ui.md`](./changes/CHANGE-v2.6-visual-verify-and-defect-remediation-ux-ui.md)（`UXJ-01〜UXJ-07`・全 56 件影響インベントリ・4 カテゴリ 28 実ブラウザシナリオ・7 大機械指標）
+- **対象 SSOT（Phase 2 第 2 回再監査 11/11 Pass・全 91 部品確定ロック）**: `00-common-contracts`, `D-30 Rev.6`, `B-17 Rev.1`, `B-10 Rev.2`, `U-28 Rev.1`
+- **テスト設計進捗**:
+  - **Phase 4A（Confirmation テスト設計・完了）**: 26 ケース（`D30-V26-C01〜C07`, `B17-C01〜C05`, `B10-V26-C01〜C04`, `U28-C01〜C05`, `V26-INT-C01〜C05`）— 既存テスト分析・状態遷移表・`AC-01〜AC-08` トレーサビリティ確定・Missing Requirements 0 件。
+  - **Phase 4B（Black-Box Falsification テスト設計・完了）**: 23 ケース（`D30-V26-F01〜F06`, `B17-F01〜F06`, `B10-V26-F01〜F04`, `U28-F01〜F04`, `V26-INT-F01〜F03`）— 11 項目エッジケース全数監査・外部コンテキスト除外境界明記・`__proto__`/SSRF/PII 0 出力/`security_spec.md` 非回帰・Mutation Testing 10 主要欠陥ミュータント殺傷確認済。
+  - **Phase 4C（UX/UI 検証テスト＆チェックリスト設計・完了）**: 5 層自動 UX/UI マトリクス（層 1: `U-28` 8 状態 `UXL1-01` / 層 2: 対象全 5 親コンテナ実配線 `UXL2-01〜05` / 層 3: 全 7 UX ジャーニー `UXL3-01〜07` / 層 4: 8 種機械 `grep` 監査 `UXL4-01〜08` / 層 5: 100% 合成データ限定 Playwright 全 28 実ブラウザシナリオ `UXL5-01〜28`×7 大機械品質アサーション `M-01〜M-07`＋`@axe-core/playwright`＋`schemaVersion: 2` 公開ギャラリー仕様）＋ Phase 0C 全 56 行 1 対 1 検収チェックリスト＋横断品質 10 項目（`UXQ-01〜10`）＋対象テスト 9 ファイル確定済。
+  - **Phase 7（White-Box Falsification・完了）**: 11 ケース（`WB-V26-01〜WB-V26-11`）— `WB-V26-07`（`StandaloneTopBar` 短縮ボタン `min-w-[44px]` 欠落）・`WB-V26-09`（`useSessionSlice.createNewVault` `globalDataRef` 同期欠落）・`WB-V26-10`（`LandingPage.tsx:473` `min-h-[36px]` モバイルタップ違反）・`WB-V26-11`（`AppShell.tsx` `375px` モバイルヘッダー横溢れ＆`AI相談`/`設定` 幅不足）の計 4 件の実不具合を検出し、`Phase 6: Green` 正規差戻にて根治・全件 Green 確認済。
+
+

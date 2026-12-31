@@ -331,7 +331,9 @@ describe('v2.4 UI 不具合修復・操作性最適化・共通純粋 UI 部品 
         isUnlocked={true}
         embeddedInUnifiedShell={true}
         darkMode={true}
+        fontSize="md"
         onToggleDarkMode={vi.fn()}
+        onChangeFontSize={vi.fn()}
         onStartApp={vi.fn()}
         onRestoreBackup={vi.fn()}
         onOpenHelp={vi.fn()}
@@ -347,7 +349,9 @@ describe('v2.4 UI 不具合修復・操作性最適化・共通純粋 UI 部品 
         isUnlocked={true}
         embeddedInUnifiedShell={true}
         darkMode={false}
+        fontSize="md"
         onToggleDarkMode={vi.fn()}
+        onChangeFontSize={vi.fn()}
         onStartApp={vi.fn()}
         onRestoreBackup={vi.fn()}
         onOpenHelp={vi.fn()}

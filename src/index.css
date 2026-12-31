@@ -1,11 +1,19 @@
 @import "tailwindcss";
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: "BIZ UDPGothic";
+  src: url("/fonts/BIZUDPGothic-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
   --font-sans:
+    "BIZ UDPGothic",
     "Plus Jakarta Sans",
     "Public Sans",
-    "Noto Sans JP",
     "Hiragino Kaku Gothic ProN",
     "Yu Gothic",
     sans-serif;

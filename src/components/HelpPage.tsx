@@ -1,20 +1,12 @@
-import {
-  ArrowLeft,
-  ArrowRight,
-  BookOpen,
-  Cloud,
-  HelpCircle,
-  Scale,
-  Search,
-  ShieldCheck,
-} from 'lucide-react';
+import { ArrowLeft, BookOpen, Cloud, HelpCircle, Scale, Search, ShieldCheck } from 'lucide-react';
 import type React from 'react';
 import { useEffect, useMemo, useState } from 'react';
 import appCrestImg from '../assets/images/shokoban_app_icon_1796983560510.jpg';
 import { aiConsultantToolEngine } from '../domain/ai/aiConsultantToolEngine';
 import { SHOKOBAN_HELP_TOPICS } from '../domain/ai/shokobanHelpKnowledgeBase';
-import { WORKSPACE_LAYER_Z_INDEX } from '../domain/config/workspaceFlowAndWindowPolicy.contract';
+import type { DisplayFontSizeKey } from '../domain/config/vaultConfigPolicy.contract';
 import { PwaInstallControl } from './PwaInstallControl';
+import { StandaloneTopBar } from './pure/StandaloneTopBar';
 import { BUTTON_GROUP_TRACK, BUTTON_ROLE_CLASS } from './ui/buttonGroupStyles';
 
 export type CanonicalHelpSectionId = 'guide' | 'security' | 'modes' | 'faq';
@@ -81,6 +73,10 @@ export interface HelpPageProps {
   readonly returnToPage: 'landing' | 'app';
   readonly isUnlocked: boolean;
   readonly hasExistingVault: boolean;
+  readonly darkMode: boolean;
+  readonly fontSize: DisplayFontSizeKey;
+  readonly onToggleDarkMode: () => void;
+  readonly onChangeFontSize: (nextFontSize: DisplayFontSizeKey) => void;
   readonly onReturn: () => void;
   readonly onOpenApp: () => void;
   readonly onOpenLanding: () => void;
@@ -93,6 +89,10 @@ export const HelpPage: React.FC<HelpPageProps> = ({
   returnToPage,
   isUnlocked,
   hasExistingVault,
+  darkMode,
+  fontSize,
+  onToggleDarkMode,
+  onChangeFontSize,
   onReturn,
   onOpenApp,
   onOpenLanding,
@@ -131,85 +131,57 @@ export const HelpPage: React.FC<HelpPageProps> = ({
         embeddedInUnifiedShell ? 'min-h-full' : 'min-h-screen'
       } bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 flex flex-col`}
     >
-      {/* Standalone Header only when not embedded in Unified AppShell */}
+      {/* Standalone TopBar only when not embedded in Unified AppShell */}
       {!embeddedInUnifiedShell && (
-        <header
-          style={{ zIndex: WORKSPACE_LAYER_Z_INDEX.globalNav }}
-          className="sticky top-0 chrome-topbar border-b border-slate-200 bg-white/95 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/95"
-        >
-          <div className="mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-3 sm:px-5">
-            <div className="flex items-center gap-2 min-w-0">
-              <button
-                type="button"
-                onClick={onOpenLanding}
-                className="min-h-[44px] flex items-center gap-2 text-left shrink-0"
-              >
-                <img
-                  src={appCrestImg}
-                  alt="証拠番"
-                  className="h-7 w-7 rounded-md border border-slate-200 object-cover dark:border-slate-700 shrink-0"
-                />
-                <span className="text-sm font-bold tracking-tight text-brand dark:text-sky-300 whitespace-nowrap">
-                  証拠番
-                </span>
-              </button>
-              <span className="hidden sm:inline text-slate-300 dark:text-slate-700">/</span>
-              <h1 className="hidden sm:block truncate text-xs font-semibold text-slate-600 dark:text-slate-300">
-                操作ガイド・技術仕様
-              </h1>
-            </div>
-
-            <nav
-              className="flex items-center gap-1.5 shrink-0"
-              aria-label="グローバルナビゲーション"
-            >
-              <button
-                type="button"
-                onClick={onOpenLanding}
-                className="hidden md:inline-flex min-h-[44px] px-3 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800 items-center whitespace-nowrap"
-              >
-                トップ
-              </button>
-              <span
-                aria-current="page"
-                className="hidden md:inline-flex min-h-[44px] items-center gap-1.5 px-3 rounded-lg bg-brand/10 text-xs font-semibold text-brand dark:bg-sky-500/20 dark:text-sky-200 whitespace-nowrap"
-              >
-                <BookOpen className="h-4 w-4 shrink-0" />
-                <span>ガイド・FAQ</span>
-              </span>
-              <button
-                type="button"
-                onClick={onReturn}
-                className="min-h-[44px] px-3 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200 dark:hover:bg-slate-800 flex items-center gap-1.5 whitespace-nowrap"
-              >
-                <ArrowLeft className="h-4 w-4 shrink-0" />
-                <span>
-                  {returnToPage === 'app'
-                    ? isUnlocked
-                      ? 'ワークスペースへ戻る'
-                      : '解錠画面へ戻る'
-                    : 'トップへ戻る'}
-                </span>
-              </button>
-              {returnToPage !== 'app' && (
-                <button
-                  type="button"
-                  onClick={onOpenApp}
-                  className="min-h-[44px] px-3.5 rounded-lg bg-brand text-xs font-semibold text-white hover:bg-brand-hover dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400 flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <span>
-                    {isUnlocked
-                      ? 'ワークスペースへ'
-                      : hasExistingVault
-                        ? '金庫を解錠'
-                        : '今すぐ始める'}
-                  </span>
-                  <ArrowRight className="h-4 w-4 shrink-0" />
-                </button>
-              )}
-            </nav>
-          </div>
-        </header>
+        <StandaloneTopBar
+          brandTitleFull="証拠番（ShokoBan）"
+          brandTitleCompact="証拠番"
+          brandIconSrc={appCrestImg}
+          brandIconAlt="証拠番"
+          onBrandClick={onOpenLanding}
+          sectionLabel="操作ガイド・技術仕様"
+          darkMode={darkMode}
+          fontSize={fontSize}
+          onToggleDarkMode={onToggleDarkMode}
+          onChangeFontSize={onChangeFontSize}
+          secondaryAction={{
+            label:
+              returnToPage === 'app'
+                ? isUnlocked
+                  ? 'ワークスペースへ戻る'
+                  : '解錠画面へ戻る'
+                : 'トップへ戻る',
+            compactLabel: '戻る',
+            ariaLabel:
+              returnToPage === 'app'
+                ? isUnlocked
+                  ? 'ワークスペースへ戻る'
+                  : '解錠画面へ戻る'
+                : 'トップへ戻る',
+            onClick: onReturn,
+            icon: <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />,
+          }}
+          primaryAction={
+            returnToPage !== 'app'
+              ? {
+                  label: isUnlocked
+                    ? 'ワークスペースへ'
+                    : hasExistingVault
+                      ? '金庫を解錠'
+                      : '今すぐ始める',
+                  compactLabel: isUnlocked ? '作業画面' : hasExistingVault ? '解錠' : '開始',
+                  ariaLabel: isUnlocked
+                    ? 'ワークスペースへ移動'
+                    : hasExistingVault
+                      ? '金庫を解錠'
+                      : '今すぐ始める',
+                  onClick: onOpenApp,
+                  icon: null,
+                }
+              : null
+          }
+          testIdPrefix="help-topbar"
+        />
       )}
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-6 space-y-6">

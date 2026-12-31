@@ -46,6 +46,7 @@
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "2.6.10",
     "@playwright/test": "^1.52.0",
     "@types/express": "^4.17.21",

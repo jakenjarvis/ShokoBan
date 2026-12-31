@@ -234,69 +234,11 @@ export interface ModeBRemoteChunkWrapper {
   readonly envelope: CascadeEnvelope;
 }
 
-export const DEFAULT_AI_PROFILES: readonly RegisteredAiProfile[] = [
-  {
-    id: 'ai-browser-rules',
-    label: 'ブラウザ内ルール監査エンジン（オフライン・無料・API不要）',
-    kind: 'browser-local-rules',
-    baseUrl: 'local://rules',
-    model: 'shokoban-objective-audit-v1',
-  },
-  {
-    id: 'ai-local-ollama',
-    label: 'ローカルLLM（Ollama / LM Studio — http://localhost:11434/v1）',
-    kind: 'local-openai',
-    baseUrl: 'http://localhost:11434/v1',
-    model: 'qwen2.5:7b',
-  },
-];
-
-export const DEFAULT_GLOBAL_TEMPLATES: readonly GlobalTemplateRecord[] = [
-  {
-    id: 'TPL-001',
-    kind: 'document-template',
-    title: '事実経過書（立場ニュートラル標準雛形）',
-    category: '経緯書',
-    body: '# 事実経過書\n\n## 1. 事案の概要\n- 発生時期：\n- 関係当事者：\n\n## 2. 時系列の事実関係\n- YYYY/MM/DD：[EVT-...] 出来事の内容（根拠：[E-001]）\n\n## 3. 金銭・契約の経過\n- 契約内容：[AGR-001]\n- 支払実績・未払残高：[TX-...]\n',
-    updatedAtIso: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'TPL-002',
-    kind: 'document-template',
-    title: '催告書・通知書ドラフト雛形',
-    category: '通知書',
-    body: '# 通知書\n\n令和〇年〇月〇日\n\n相手方氏名 殿\n\n通知人氏名\n\n## 請求の趣旨\n本書面到達後14日以内に、未払残金〇〇円を下記口座へお振り込みください。\n\n## 根拠資料\n- [E-001] 契約書\n- [TX-...] 支払履歴\n',
-    updatedAtIso: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'TPL-003',
-    kind: 'ai-prompt',
-    title: '客観的事実リライト指示（感情語・憶測除去）',
-    category: 'AI指示集',
-    body: '以下の文章から感情的表現・主観的評価・憶測を取り除き、「日時・行為者・具体的事実・根拠ID」のみで構成された客観的記述へ改稿案を作成してください。法的助言は行わず表現整理に限定してください。',
-    updatedAtIso: '2026-01-01T00:00:00.000Z',
-  },
-];
-
-export function createInitialGlobalPayload(): GlobalVaultPayload {
-  return {
-    revision: 1,
-    actors: [],
-    pseudonymRules: [],
-    lawBookmarks: [],
-    evidences: [],
-    documents: [],
-    templates: [...DEFAULT_GLOBAL_TEMPLATES],
-    aiProfiles: [...DEFAULT_AI_PROFILES],
-    activeAiProfileId: 'ai-browser-rules',
-    autoLockMinutes: 15,
-    backgroundLockPolicy: '5m',
-    reauthTimeoutPreset: 'always',
-    fontSize: 'md',
-    darkMode: false,
-    defaultOutputPosition: 'neutral',
-  };
-}
+export {
+  createInitialGlobalPayload,
+  DEFAULT_AI_PROFILES,
+  DEFAULT_GLOBAL_TEMPLATES,
+} from '../contracts';
 
 export function createEmptyCase(
   id: string,

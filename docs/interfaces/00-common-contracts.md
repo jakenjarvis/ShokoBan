@@ -1,8 +1,8 @@
-# 共通契約型・ポート定義（Common Contracts SSOT — v2.5 Phase 3 IFリファクタリング完了・Phase 2 再監査待ち）
+# 共通契約型・ポート定義（Common Contracts SSOT — v2.6 Phase 3 IFリファクタリング完了・Phase 2 再監査待ち）
 
-> **位置づけ**: 本ファイルは `docs/interfaces/` 配下の全 89 個別 IF 定義書（`A-01〜A-02`, `D-01〜D-37`, `B-01〜B-16`, `O-01〜O-07`, `U-01〜U-27`）が共通参照する正規化済の基本型・エラー型・依存注入ポートの正（SSOT）である。
+> **位置づけ**: 本ファイルは `docs/interfaces/` 配下の全 91 個別 IF 定義書（`A-01〜A-02`, `D-01〜D-37`, `B-01〜B-17`, `O-01〜O-07`, `U-01〜U-28`）が共通参照する正規化済の基本型・エラー型・依存注入ポートの正（SSOT）である。
 > **目標契約ファイル**: `src/domain/common/contracts.ts`（および `src/domain/contracts.ts`）
-> **ステータス**: v2.5 Phase 3 IFリファクタリング完了・Phase 2 再監査待ち（全 89 部品：`D-37`・基礎 UI 部品 `U-17〜U-27` 新設・`D-33 Rev.18`・`D-34 Rev.7`・`U-04/06/07/08/09/11/14/15` 改定・共通型自体は v2.4 互換維持）
+> **ステータス**: v2.6 Phase 3 IFリファクタリング完了・Phase 2 再監査待ち（全 91 部品：`B-17`・`U-28` 新設、`D-30 Rev.6`・`B-10 Rev.2` 改定・共通型自体は v2.5 互換維持）
 
 ---
 
@@ -48,7 +48,7 @@ export type Result<T, E extends DomainError = DomainError> =
 
 ## 2. 純粋性注入ポート（Clock / CSPRNG）
 
-`D-01〜D-37` および純粋UI部品 `U-01〜U-27`（基礎 UI 部品 `src/components/primitives/*` 含む）は暗黙の `Date.now()` / 引数なし `new Date()` / `Math.random()` / `crypto.getRandomValues()` を禁止し、時刻・乱数が必要な場合は以下のポートまたは明示値（Props）を受け取る。
+`D-01〜D-37` および純粋UI部品 `U-01〜U-28`（基礎 UI 部品 `src/components/primitives/*` 含む）は暗黙の `Date.now()` / 引数なし `new Date()` / `Math.random()` / `crypto.getRandomValues()` を禁止し、時刻・乱数が必要な場合は以下のポートまたは明示値（Props）を受け取る。
 
 ```ts
 export interface ClockPort {

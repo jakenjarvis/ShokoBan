@@ -19,8 +19,15 @@ import {
   type BackgroundLockPolicy,
   type BackgroundLockPolicyDescriptor,
   type ByoFirebasePublicConfig,
+  DEFAULT_LOCAL_DISPLAY_PREFERENCES,
+  DISPLAY_FONT_SIZE_CATALOG,
+  DISPLAY_PREFERENCE_STORAGE_KEY,
+  type DisplayFontSizeKey,
+  type DisplayFontSizeOptionDescriptor,
   FONT_SIZE_PRESET_PX,
   type FontSizePreset,
+  LOCAL_DISPLAY_PREFERENCES_MAX_JSON_LENGTH,
+  type LocalDisplayPreferences,
   type LockModeDescriptor,
   type ProtectedActionReauthDecision,
   type ProtectedActionReauthInput,
@@ -33,11 +40,19 @@ import {
   type ReauthTransitionRequirement,
   type ResolvedFontSizePreset,
   type ResolvedThemeTransitionTiming,
+  type RootFontSizePx,
   type SecurityTimerRoleComparison,
   THEME_TRANSITION_TIMING_MS,
   type VaultConfigPolicy,
   type VaultRuntimeConfig,
 } from './vaultConfigPolicy.contract';
+
+export {
+  DEFAULT_LOCAL_DISPLAY_PREFERENCES,
+  DISPLAY_FONT_SIZE_CATALOG,
+  DISPLAY_PREFERENCE_STORAGE_KEY,
+  LOCAL_DISPLAY_PREFERENCES_MAX_JSON_LENGTH,
+};
 
 const VALID_PROTECTED_ACTIONS = new Set<ProtectedSessionAction>([
   'reveal-real-names',
@@ -87,6 +102,13 @@ const ARGON2_PRESETS: readonly Argon2PresetDefinition[] = [
 ] as const;
 
 const VALID_FONT_SIZES = new Set<FontSizePreset>(['small-14', 'medium-16', 'large-19']);
+const DISPLAY_FONT_OPTION_BY_KEY = new Map<DisplayFontSizeKey, DisplayFontSizeOptionDescriptor>(
+  DISPLAY_FONT_SIZE_CATALOG.map((item) => [item.key, item]),
+);
+const DISPLAY_FONT_OPTION_BY_PRESET = new Map<FontSizePreset, DisplayFontSizeOptionDescriptor>(
+  DISPLAY_FONT_SIZE_CATALOG.map((item) => [item.preset, item]),
+);
+const FORBIDDEN_PROTO_POLLUTION_KEYS = ['__proto__', 'constructor', 'prototype'] as const;
 const VALID_THEMES = new Set<ThemeMode>(['light', 'dark', 'system']);
 const VALID_OPERATION_MODES = new Set<VaultRuntimeConfig['operationMode']>([
   'mode-a-local',
@@ -350,6 +372,107 @@ function validateFontSizePresetInternal(preset: unknown): Result<ResolvedFontSiz
   };
 }
 
+function validateDisplayFontSizeKeyInternal(raw: unknown): Result<DisplayFontSizeKey> {
+  if (typeof raw !== 'string' || !DISPLAY_FONT_OPTION_BY_KEY.has(raw as DisplayFontSizeKey)) {
+    return {
+      ok: false,
+      error: {
+        code: 'INVALID_INPUT',
+        message: '文字サイズキーは sm / md / lg のいずれかを指定してください。',
+        field: 'fontSize',
+      },
+    };
+  }
+  return { ok: true, value: raw as DisplayFontSizeKey };
+}
+
+function hasForbiddenPrototypeOwnKey(record: Record<string, unknown>): boolean {
+  for (const key of FORBIDDEN_PROTO_POLLUTION_KEYS) {
+    if (Object.hasOwn(record, key)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function validateLocalDisplayPreferencesInternal(raw: unknown): Result<LocalDisplayPreferences> {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return {
+      ok: false,
+      error: {
+        code: 'INVALID_INPUT',
+        message: '表示設定はオブジェクト形式で指定してください。',
+        field: 'preferences',
+      },
+    };
+  }
+  const record = raw as Record<string, unknown>;
+  if (hasForbiddenPrototypeOwnKey(record)) {
+    return {
+      ok: false,
+      error: {
+        code: 'INVALID_INPUT',
+        message: '不正なプロパティキーが含まれているため表示設定を受理できません。',
+        field: 'preferences',
+      },
+    };
+  }
+  if (typeof record.darkMode !== 'boolean') {
+    return {
+      ok: false,
+      error: {
+        code: 'INVALID_INPUT',
+        message: 'darkMode は真偽値（boolean）で指定してください。',
+        field: 'darkMode',
+      },
+    };
+  }
+  const fontSizeRes = validateDisplayFontSizeKeyInternal(record.fontSize);
+  if (!fontSizeRes.ok) {
+    return fontSizeRes;
+  }
+  return {
+    ok: true,
+    value: {
+      darkMode: record.darkMode,
+      fontSize: fontSizeRes.value,
+    },
+  };
+}
+
+function parseLocalDisplayPreferencesJsonInternal(
+  rawJson: string,
+): Result<LocalDisplayPreferences> {
+  if (
+    typeof rawJson !== 'string' ||
+    rawJson.trim().length === 0 ||
+    rawJson.length > LOCAL_DISPLAY_PREFERENCES_MAX_JSON_LENGTH
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: 'INVALID_INPUT',
+        message: `表示設定 JSON は 1〜${LOCAL_DISPLAY_PREFERENCES_MAX_JSON_LENGTH} 文字の有効な文字列である必要があります。`,
+        field: 'rawJson',
+      },
+    };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return {
+      ok: false,
+      error: {
+        code: 'INVALID_INPUT',
+        message: '表示設定 JSON の構文が不正です。',
+        field: 'rawJson',
+      },
+    };
+  }
+  return validateLocalDisplayPreferencesInternal(parsed);
+}
+
 function validateReauthTimeoutPresetInternal(
   raw: unknown,
   field = 'reauthTimeoutPreset',
@@ -550,6 +673,101 @@ export const vaultConfigPolicy: VaultConfigPolicy = {
 
   validateFontSizePreset(preset: unknown): Result<ResolvedFontSizePreset> {
     return validateFontSizePresetInternal(preset);
+  },
+
+  listDisplayFontSizeOptions(): readonly DisplayFontSizeOptionDescriptor[] {
+    return DISPLAY_FONT_SIZE_CATALOG.map((item) => ({ ...item }));
+  },
+
+  validateDisplayFontSizeKey(raw: unknown): Result<DisplayFontSizeKey> {
+    return validateDisplayFontSizeKeyInternal(raw);
+  },
+
+  resolveDisplayFontSizePx(key: DisplayFontSizeKey): Result<RootFontSizePx> {
+    const validated = validateDisplayFontSizeKeyInternal(key);
+    if (!validated.ok) {
+      return validated;
+    }
+    const descriptor = DISPLAY_FONT_OPTION_BY_KEY.get(validated.value);
+    if (!descriptor) {
+      return {
+        ok: false,
+        error: {
+          code: 'INVALID_INPUT',
+          message: '文字サイズキーは sm / md / lg のみ指定できます。',
+          field: 'fontSize',
+        },
+      };
+    }
+    return { ok: true, value: descriptor.px };
+  },
+
+  toFontSizePreset(key: DisplayFontSizeKey): Result<FontSizePreset> {
+    const validated = validateDisplayFontSizeKeyInternal(key);
+    if (!validated.ok) {
+      return validated;
+    }
+    const descriptor = DISPLAY_FONT_OPTION_BY_KEY.get(validated.value);
+    if (!descriptor) {
+      return {
+        ok: false,
+        error: {
+          code: 'INVALID_INPUT',
+          message: '文字サイズキーは sm / md / lg のみ指定できます。',
+          field: 'fontSize',
+        },
+      };
+    }
+    return { ok: true, value: descriptor.preset };
+  },
+
+  fromFontSizePreset(preset: FontSizePreset): Result<DisplayFontSizeKey> {
+    const descriptor =
+      typeof preset === 'string' ? DISPLAY_FONT_OPTION_BY_PRESET.get(preset) : undefined;
+    if (!descriptor) {
+      return {
+        ok: false,
+        error: {
+          code: 'INVALID_INPUT',
+          message: 'フォントサイズプリセットは small-14 / medium-16 / large-19 のみ指定できます。',
+          field: 'fontSize',
+        },
+      };
+    }
+    return { ok: true, value: descriptor.key };
+  },
+
+  validateLocalDisplayPreferences(raw: unknown): Result<LocalDisplayPreferences> {
+    return validateLocalDisplayPreferencesInternal(raw);
+  },
+
+  parseLocalDisplayPreferencesJson(rawJson: string): Result<LocalDisplayPreferences> {
+    return parseLocalDisplayPreferencesJsonInternal(rawJson);
+  },
+
+  serializeLocalDisplayPreferences(prefs: LocalDisplayPreferences): Result<string> {
+    const validated = validateLocalDisplayPreferencesInternal(prefs);
+    if (!validated.ok) {
+      return validated;
+    }
+    return {
+      ok: true,
+      value: JSON.stringify({
+        darkMode: validated.value.darkMode,
+        fontSize: validated.value.fontSize,
+      }),
+    };
+  },
+
+  resolveSafeLocalDisplayPreferences(rawJson: string | null | undefined): LocalDisplayPreferences {
+    if (typeof rawJson !== 'string') {
+      return { ...DEFAULT_LOCAL_DISPLAY_PREFERENCES };
+    }
+    const parsed = parseLocalDisplayPreferencesJsonInternal(rawJson);
+    if (!parsed.ok) {
+      return { ...DEFAULT_LOCAL_DISPLAY_PREFERENCES };
+    }
+    return { ...parsed.value };
   },
 
   listAutoLockPresets(): readonly AutoLockPresetDescriptor[] {

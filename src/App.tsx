@@ -30,6 +30,7 @@ import { ShareGuestViewer } from './components/ShareGuestViewer';
 import { TimelinePersonOrgView } from './components/TimelinePersonOrgView';
 import { VaultGateScreen } from './components/VaultGateScreen';
 import { WorkspaceSkeleton } from './components/WorkspaceSkeleton';
+import type { DisplayFontSizeKey } from './domain/config/vaultConfigPolicy.contract';
 import { createWorkspaceFlowAndWindowPolicy } from './domain/config/workspaceFlowAndWindowPolicy';
 import {
   type AppTopPage,
@@ -186,6 +187,13 @@ const ShokoBanAppRouter: React.FC = () => {
   const handleToggleDarkMode = useCallback(() => {
     void updateGlobalSettings({ darkMode: !globalData.darkMode });
   }, [globalData.darkMode, updateGlobalSettings]);
+
+  const handleChangeFontSize = useCallback(
+    (nextFontSize: DisplayFontSizeKey) => {
+      void updateGlobalSettings({ fontSize: nextFontSize });
+    },
+    [updateGlobalSettings],
+  );
 
   const initialShareId = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
@@ -870,7 +878,12 @@ const ShokoBanAppRouter: React.FC = () => {
   if (shellPresentation.presentation === 'standalone-guest-share') {
     return (
       <ShareGuestViewer
+        embeddedInUnifiedShell={false}
         shareId={guestShareId}
+        darkMode={globalData.darkMode}
+        fontSize={globalData.fontSize}
+        onToggleDarkMode={handleToggleDarkMode}
+        onChangeFontSize={handleChangeFontSize}
         onExit={() => {
           setGuestShareId(null);
           setRequestedGuestShare(false);
@@ -891,7 +904,9 @@ const ShokoBanAppRouter: React.FC = () => {
         hasExistingVault={hasExistingVault}
         isUnlocked={isUnlocked}
         darkMode={globalData.darkMode}
+        fontSize={globalData.fontSize}
         onToggleDarkMode={handleToggleDarkMode}
+        onChangeFontSize={handleChangeFontSize}
         onStartApp={() => navigateToApp('primary')}
         onRestoreBackup={() => navigateToApp('restore')}
         onOpenHelp={navigateToHelp}
@@ -908,6 +923,10 @@ const ShokoBanAppRouter: React.FC = () => {
         returnToPage={hasExistingVault ? 'app' : 'landing'}
         isUnlocked={isUnlocked}
         hasExistingVault={hasExistingVault}
+        darkMode={globalData.darkMode}
+        fontSize={globalData.fontSize}
+        onToggleDarkMode={handleToggleDarkMode}
+        onChangeFontSize={handleChangeFontSize}
         onReturn={() => {
           if (hasExistingVault) {
             navigateToApp('primary');
@@ -928,7 +947,9 @@ const ShokoBanAppRouter: React.FC = () => {
         gateMode={hasExistingVault ? 'unlock-only' : 'create-only'}
         initialSubView={gateInitialSubView}
         darkMode={globalData.darkMode}
+        fontSize={globalData.fontSize}
         onToggleDarkMode={handleToggleDarkMode}
+        onChangeFontSize={handleChangeFontSize}
         onOpenHelp={navigateToHelp}
         onOpenLanding={navigateToLanding}
         onOpenGuestShare={handleOpenGuestShare}
@@ -975,7 +996,9 @@ const ShokoBanAppRouter: React.FC = () => {
             hasExistingVault={hasExistingVault}
             isUnlocked={isUnlocked}
             darkMode={globalData.darkMode}
+            fontSize={globalData.fontSize}
             onToggleDarkMode={handleToggleDarkMode}
+            onChangeFontSize={handleChangeFontSize}
             onStartApp={() => navigateToApp('primary')}
             onRestoreBackup={handleRestoreBackupFromUnlocked}
             onOpenHelp={navigateToHelp}
@@ -988,13 +1011,22 @@ const ShokoBanAppRouter: React.FC = () => {
             returnToPage="app"
             isUnlocked={isUnlocked}
             hasExistingVault={hasExistingVault}
+            darkMode={globalData.darkMode}
+            fontSize={globalData.fontSize}
+            onToggleDarkMode={handleToggleDarkMode}
+            onChangeFontSize={handleChangeFontSize}
             onReturn={() => navigateToApp('primary')}
             onOpenApp={() => navigateToApp('primary')}
             onOpenLanding={() => handleSelectView('overview')}
           />
         ) : activeView === 'guest-share' ? (
           <ShareGuestViewer
+            embeddedInUnifiedShell={true}
             shareId={guestShareId}
+            darkMode={globalData.darkMode}
+            fontSize={globalData.fontSize}
+            onToggleDarkMode={handleToggleDarkMode}
+            onChangeFontSize={handleChangeFontSize}
             onExit={() => {
               setGuestShareId(null);
               handleSelectView('graph');

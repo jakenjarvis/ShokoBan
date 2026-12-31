@@ -1,6 +1,6 @@
 # アーキテクチャ層マッピング ＆ 意味的最小責務カタログ（SSOT）
 
-本ドキュメントは、[`docs/norms/ENGINEERING_PRINCIPLES.md`](./norms/ENGINEERING_PRINCIPLES.md) における **「責務とは何か」** の定義および [`docs/RESPONSIBILITY_DESIGN.md`](./RESPONSIBILITY_DESIGN.md) に基づき、証拠番（ShokoBan）の全 89 責務部品（`A-01〜A-02`, `D-01〜D-37`, `B-01〜B-16`, `O-01〜O-07`, `U-01〜U-27`）を **意味的最小責務（Semantic Minimum Responsibility）** へ分割し、大枠 3 抽象層と内部サブ層へマッピングした正（SSOT）である。
+本ドキュメントは、[`docs/norms/ENGINEERING_PRINCIPLES.md`](./norms/ENGINEERING_PRINCIPLES.md) における **「責務とは何か」** の定義および [`docs/RESPONSIBILITY_DESIGN.md`](./RESPONSIBILITY_DESIGN.md) に基づき、証拠番（ShokoBan）の全 91 責務部品（`A-01〜A-02`, `D-01〜D-37`, `B-01〜B-17`, `O-01〜O-07`, `U-01〜U-28`）を **意味的最小責務（Semantic Minimum Responsibility）** へ分割し、大枠 3 抽象層と内部サブ層へマッピングした正（SSOT）である。
 
 > **共通型・エラー・ポート契約**: [`docs/interfaces/00-common-contracts.md`](./interfaces/00-common-contracts.md)
 
@@ -22,11 +22,11 @@
 ```text
 survival-arbiter (A-01〜A-02)
     └──▶ orchestrator (O-01〜O-07 / UI Containers & Hooks)
-              ├──▶ pure-logic-boundary (Pure UI Components U-01〜U-16)
+              ├──▶ pure-logic-boundary (Pure UI Components U-01〜U-16, U-28)
               │         ├──▶ pure-logic-boundary (UI Primitives Foundation U-17〜U-27)
               │         └──▶ pure-logic-boundary (Pure Domain Contracts D-01〜D-37)
               ├──▶ pure-logic-boundary (UI Primitives Foundation U-17〜U-27)
-              └──▶ pure-logic-boundary (Boundary Adapters B-01〜B-16)
+              └──▶ pure-logic-boundary (Boundary Adapters B-01〜B-17)
                         └──▶ pure-logic-boundary (Pure Domain & Policy D-01〜D-37)
 ```
 
@@ -34,7 +34,7 @@ survival-arbiter (A-01〜A-02)
 | :--- | :--- | :--- | :--- | :--- |
 | **`survival-arbiter`** | `src/main.tsx`, `src/App.tsx`, `server.ts`, `server/app.ts`, `api/index.ts` | エントリポイント・トップレベル例外捕捉・無ログ HTTP 生存境界 | `orchestrator`, `pure-logic-boundary` | ドメイン計算の直接記述、ログへの機密出力 |
 | **`orchestrator`** | 調停サブ層：`src/orchestrators/*`（`O-01〜O-07`） / ライブ構成・スライスサブ層：`src/store/runtime/*`, `src/store/slices/*`（7ドメインスライス）, `src/store/vaultStore.tsx`（500行未満の薄い合成 Provider）, `src/store/vaultStateHelpers.ts` / UI コンテナ・Hook サブ層：`src/hooks/**`, `src/components/**`（`src/components/pure/**`・`src/components/primitives/**` 除く） | 判断責務（実行条件・順序・部品選択・ライブ `O-01〜O-07` 組成・UI コンテナ配線とイベント委譲・確認モーダル制御） | `pure-logic-boundary`（Domain / Pure UI Components / UI Primitives Foundation / ※Boundary は `src/orchestrators/*` と `src/store/runtime/*` のみ許可し、`src/components/**` からの直接インポートを禁止） | 暗号詳細・金銭計算・API プロトコル詳細の混入、モノリシック Store 再肥大化、`src/components/**` からの `src/adapters/*` 直接依存、正本カタログ・色・z-index の直書きハードコーディング（`REQ-155`）、**基礎 UI 部品外での生 `<button>`/`<input>`/`<select>`/`<textarea>`・手書きダイアログ/タブ/ポップオーバー（`[UI/FOUNDATION-ONLY]`・`REQ-181`）** |
-| **`pure-logic-boundary`（Pure UI Components サブ層）** | `src/components/pure/*`（`U-01〜U-16`：`*.contract.ts` + `*.tsx`） | 複合ドメイン純粋 UI 描画責務（Props 入力・コールバック出力のみ・Store/Adapter/暗黙時刻/乱数依存ゼロ・単体テスト完結） | `pure-logic-boundary`（UI Primitives Foundation `U-17〜U-27`・Domain 型契約・正本定数・純粋ロジックのみ）、同一サブ層内純粋 UI 部品 | `src/store/*`・`src/orchestrators/*`・`src/adapters/*`・`src/hooks/*` の参照、`Date.now()` / 引数なし `new Date()` / `Math.random()`、`window.alert`/`confirm`/`open`、正本列挙・色コード・z-index・生基礎 HTML コントロール直書き（`[UI/FOUNDATION-ONLY]`） |
+| **`pure-logic-boundary`（Pure UI Components サブ層）** | `src/components/pure/*`（`U-01〜U-16, U-28`：`*.contract.ts` + `*.tsx`） | 複合ドメイン純粋 UI 描画責務（Props 入力・コールバック出力のみ・Store/Adapter/暗黙時刻/乱数依存ゼロ・単体テスト完結） | `pure-logic-boundary`（UI Primitives Foundation `U-17〜U-27`・Domain 型契約・正本定数・純粋ロジックのみ）、同一サブ層内純粋 UI 部品 | `src/store/*`・`src/orchestrators/*`・`src/adapters/*`・`src/hooks/*` の参照、`Date.now()` / 引数なし `new Date()` / `Math.random()`、`window.alert`/`confirm`/`open`、正本列挙・色コード・z-index・生基礎 HTML コントロール直書き（`[UI/FOUNDATION-ONLY]`） |
 | **`pure-logic-boundary`（UI Primitives Foundation サブ層）** | `src/components/primitives/*`（`U-17〜U-27`：`*.contract.ts` + `*.tsx` + `index.ts`） | **アプリ全体の共通 UI 基礎部品層（11 カテゴリ）**。生 HTML コントロール（`<button>`/`<input>`/`<select>`/`<textarea>`）および ARIA モーダル/ドロワー/タブ/ポップオーバー/シートタブバー/メッセージドック/カード/SVG クリップテキストを唯一記述できる単一正本基礎層 | `pure-logic-boundary`（Domain 型契約・`WORKSPACE_LAYER_Z_INDEX` 等正本定数のみ）、同一 `primitives/` サブ層内基礎部品 | `src/components/pure/*`（複合 UI）への逆流参照、`src/store/*`・`src/orchestrators/*`・`src/adapters/*`・`src/hooks/*` 参照、`window.`/`document.`・暗黙時刻/乱数・生 HEX/rgba・生 z-index・`rounded-full`・`border-l-4` |
 | **`pure-logic-boundary`（Boundary サブ層）** | `src/adapters/{crypto,storage,firebase,egov,ai,media,export,backup}/*`（`src/adapters/firebase/browserFirebaseSdkPort.ts`、`src/adapters/export/browserDownload.ts` を含む）, `src/workers/*`（旧 `src/adapters/*.ts` 実装ファイル4本は完全廃止） | 境界変換責務（外部 I/O・例外・プロトコルを型安全な `Result<T, DomainError>` へ変換） | `pure-logic-boundary`（Domain） | 上位層（`orchestrator` / UI）への依存、複数外部プロバイダの混在、`src/adapters/` 直下への新規実装ファイル配置 |
 | **`pure-logic-boundary`（Domain サブ層）** | `src/domain/{common,ai,crypto,migration,identity,search,evidence,document,chat,finance,timeline,graph,privacy,legal,output,sync,backup,share,config,security}/*`（共通純粋 Base64 変換 `src/domain/common/base64.{contract.ts,ts}`・公式操作ヘルプ構造化 KB `src/domain/ai/shokobanHelpKnowledgeBase.ts` を含む）, `src/domain/contracts.ts`（型契約のみ・旧 `src/domain/*.ts` 実装ファイル13本は完全廃止）, `src/store/services/*` | ドメイン遂行責務（外部 I/O ゼロ・時計/乱数注入・完全な内部不変条件検証） | 同一サブ層内の契約・純粋部品のみ | `fetch` / DOM / IndexedDB / Firestore / 暗黙 `Date.now()`・引数なし `new Date()`・`Math.random()`、`src/domain/` 直下への実装ファイル配置 |
@@ -43,7 +43,7 @@ survival-arbiter (A-01〜A-02)
 
 ---
 
-## 3. 全89意味的最小責務カタログ ＆ 個別IF定義書インデックス
+## 3. 全91意味的最小責務カタログ ＆ 個別IF定義書インデックス
 
 ### 3.1 生存調停層（`survival-arbiter`：2部品）
 | ID | 責務部品名 | 目標契約ファイル | 個別IF定義書（SSOT） |
@@ -92,7 +92,7 @@ survival-arbiter (A-01〜A-02)
 | **D-36** | `SafeMarkdownDocumentEngine` | `src/domain/document/safeMarkdownDocumentEngine.contract.ts` | [`docs/interfaces/D36-safe-markdown-document-engine.md`](./interfaces/D36-safe-markdown-document-engine.md) |
 | **D-37** | `WorkspaceSheetEngine` | `src/domain/graph/workspaceSheetEngine.contract.ts` | [`docs/interfaces/D37-workspace-sheet-engine.md`](./interfaces/D37-workspace-sheet-engine.md) |
 
-### 3.3 境界防壁アダプタサブ層（`pure-logic-boundary` / Boundary：16部品）
+### 3.3 境界防壁アダプタサブ層（`pure-logic-boundary` / Boundary：17部品）
 | ID | 責務部品名 | 目標契約ファイル | 個別IF定義書（SSOT） |
 | :--- | :--- | :--- | :--- |
 | **B-01** | `CryptoWorkerClient` | `src/adapters/crypto/cryptoWorkerClient.contract.ts` | [`docs/interfaces/B01-crypto-worker-client.md`](./interfaces/B01-crypto-worker-client.md) |
@@ -111,6 +111,7 @@ survival-arbiter (A-01〜A-02)
 | **B-14** | `OfflineShareHtmlBuilder` | `src/adapters/export/offlineShareHtmlBuilder.contract.ts` | [`docs/interfaces/B14-offline-share-html-builder.md`](./interfaces/B14-offline-share-html-builder.md) |
 | **B-15** | `ECertifiedMailDocxAdapter` | `src/adapters/export/eCertifiedMailDocxAdapter.contract.ts` | [`docs/interfaces/B15-e-certified-mail-docx-adapter.md`](./interfaces/B15-e-certified-mail-docx-adapter.md) |
 | **B-16** | `VaultContainerCompatibilityCodec` | `src/adapters/backup/vaultContainerCompatibilityCodec.contract.ts` | [`docs/interfaces/B16-vault-container-compatibility-codec.md`](./interfaces/B16-vault-container-compatibility-codec.md) |
+| **B-17** | `BrowserDisplayPreferenceStore` | `src/adapters/storage/browserDisplayPreferenceStore.contract.ts` | [`docs/interfaces/B17-browser-display-preference-store.md`](./interfaces/B17-browser-display-preference-store.md) |
 
 ### 3.4 調停オーケストレータサブ層（`orchestrator`：7部品）
 | ID | 責務部品名 | 目標契約ファイル | 個別IF定義書（SSOT） |
@@ -123,7 +124,7 @@ survival-arbiter (A-01〜A-02)
 | **O-06** | `SubmissionAndShareOrchestrator` | `src/orchestrators/submissionAndShareOrchestrator.contract.ts` | [`docs/interfaces/O06-submission-and-share-orchestrator.md`](./interfaces/O06-submission-and-share-orchestrator.md) |
 | **O-07** | `CaseAnalysisAndLedgerOrchestrator` | `src/orchestrators/caseAnalysisAndLedgerOrchestrator.contract.ts` | [`docs/interfaces/O07-case-analysis-and-ledger-orchestrator.md`](./interfaces/O07-case-analysis-and-ledger-orchestrator.md) |
 
-### 3.5 純粋 UI 部品サブ層（`pure-logic-boundary` / UI Components：16部品）
+### 3.5 純粋 UI 部品サブ層（`pure-logic-boundary` / UI Components：17部品）
 | ID | 責務部品名 | 目標契約ファイル | 個別IF定義書（SSOT） |
 | :--- | :--- | :--- | :--- |
 | **U-01** | `CreateWorkspaceModal` | `src/components/pure/createWorkspaceModal.contract.ts` | [`docs/interfaces/U01-create-workspace-modal.md`](./interfaces/U01-create-workspace-modal.md) |
@@ -142,6 +143,7 @@ survival-arbiter (A-01〜A-02)
 | **U-14** | `UnifiedInteractiveCanvasViewport` | `src/components/pure/unifiedInteractiveCanvasViewport.contract.ts` | [`docs/interfaces/U14-unified-interactive-canvas-viewport.md`](./interfaces/U14-unified-interactive-canvas-viewport.md) |
 | **U-15** | `HumanFirstEntityTitle` | `src/components/pure/humanFirstEntityTitle.contract.ts` | [`docs/interfaces/U15-human-first-entity-title.md`](./interfaces/U15-human-first-entity-title.md) |
 | **U-16** | `UnifiedTemporalExpressionPicker` | `src/components/pure/unifiedTemporalExpressionPicker.contract.ts` | [`docs/interfaces/U16-unified-temporal-expression-picker.md`](./interfaces/U16-unified-temporal-expression-picker.md) |
+| **U-28** | `StandaloneTopBar` | `src/components/pure/standaloneTopBar.contract.ts` | [`docs/interfaces/U28-standalone-top-bar.md`](./interfaces/U28-standalone-top-bar.md) |
 
 ### 3.6 UI 基礎部品サブ層（`pure-logic-boundary` / UI Primitives Foundation：11部品・`REQ-181`）
 | ID | 責務部品名 | 目標契約ファイル | 個別IF定義書（SSOT） |

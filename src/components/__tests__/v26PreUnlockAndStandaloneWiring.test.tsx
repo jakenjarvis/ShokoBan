@@ -1,0 +1,592 @@
+/**
+ * Phase 5 (Red) 統合・全5親コンテナ配線・UX ジャーニー・横断スキャン・公開レポート単体テスト:
+ * CHANGE-v2.6（REQ-189〜REQ-193 / AC-01〜AC-08）
+ *
+ * 対象ケース:
+ * - Confirmation / Falsification 統合: V26-INT-C01..C05, V26-INT-F01..F03
+ * - Phase 4C 層 2（全対象 5 親コンテナ実配線・実描画）: UXL2-01..UXL2-05
+ * - Phase 4C 層 3（UX ジャーニー貫通）: UXL3-01..UXL3-02, UXL3-07
+ * - Phase 4C 層 4（横断 UI ルール機械スキャン 8 規則）: UXL4-01..UXL4-08
+ * 参照設計書: docs/test-designs/v26-visual-verify-and-defect-remediation.md
+ */
+import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
+import { EMPTY_QUALITY_METRICS } from '../../../e2e/helpers/qualityMetrics';
+import {
+  buildVisualGalleryHtml,
+  buildVisualManifestV2,
+  type VisualCaseRecordV2,
+} from '../../../e2e/helpers/visualReportBuilder';
+import { BIZ_UDP_GOTHIC_REPO_RELATIVE_PATH } from '../../adapters/export/courtPdfExportAdapter.contract';
+import { createBrowserDisplayPreferenceStore } from '../../adapters/storage/browserDisplayPreferenceStore';
+import type { KeyValueStoragePort } from '../../adapters/storage/browserDisplayPreferenceStore.contract';
+import {
+  DEFAULT_LOCAL_DISPLAY_PREFERENCES,
+  DISPLAY_PREFERENCE_STORAGE_KEY,
+} from '../../domain/config/vaultConfigPolicy.contract';
+import { createInitialGlobalPayload } from '../../store/contracts';
+import {
+  applyDisplayPreferencePatch,
+  buildInitialGlobalPayloadWithDisplayPrefs,
+  mergeUnlockedGlobalPayloadAndSyncDisplayPrefs,
+  resetGlobalPayloadPreservingDisplayPrefs,
+} from '../../store/services/displayPreferenceLifecycle';
+import { HelpPage } from '../HelpPage';
+import { LandingPage } from '../LandingPage';
+import { ShareGuestViewer } from '../ShareGuestViewer';
+import { VaultGateScreen } from '../VaultGateScreen';
+
+const REPO_ROOT = process.cwd();
+const read = (rel: string): string => fs.readFileSync(path.join(REPO_ROOT, rel), 'utf8');
+
+function createInMemoryStorage(): {
+  readonly port: KeyValueStoragePort;
+  readonly map: Map<string, string>;
+} {
+  const map = new Map<string, string>();
+  const port: KeyValueStoragePort = {
+    getItem: (key) => (map.has(key) ? (map.get(key) ?? null) : null),
+    setItem: (key, value) => {
+      map.set(key, value);
+    },
+    removeItem: (key) => {
+      map.delete(key);
+    },
+  };
+  return { port, map };
+}
+
+describe('CHANGE-v2.6 統合・全5親コンテナ配線・横断機械スキャン・レポート検証 (REQ-189〜REQ-193)', () => {
+  // --------------------------------------------------------------------------
+  // V26-INT-C01..C04 / V26-INT-F01..F02 / UXL3-01..02: 未解錠表示プリファレンス同期ライフサイクル
+  // --------------------------------------------------------------------------
+  it('[Confirmation / UXL3-01] V26-INT-C01 & V26-INT-C02: 未解錠での darkMode / fontSize 切替が即時状態反映＋B-17 同期され、再起動時に同期復元される', () => {
+    // Arrange
+    const { port, map } = createInMemoryStorage();
+    const prefStore = createBrowserDisplayPreferenceStore({ storage: port });
+    const booted = buildInitialGlobalPayloadWithDisplayPrefs(prefStore);
+    expect(booted.darkMode).toBe(false);
+    expect(booted.fontSize).toBe('md');
+
+    // Act: pre-unlock darkMode & fontSize updates
+    const afterDark = applyDisplayPreferencePatch(booted, { darkMode: true }, prefStore);
+    const afterLarge = applyDisplayPreferencePatch(afterDark, { fontSize: 'lg' }, prefStore);
+
+    // Assert: immediate state & local persistence (non-sensitive 2 keys only)
+    expect(afterLarge.darkMode).toBe(true);
+    expect(afterLarge.fontSize).toBe('lg');
+    expect(map.get(DISPLAY_PREFERENCE_STORAGE_KEY)).toBe('{"darkMode":true,"fontSize":"lg"}');
+
+    // Act: simulate reload (fresh mount)
+    const rebooted = buildInitialGlobalPayloadWithDisplayPrefs(prefStore);
+    expect(rebooted.darkMode).toBe(true);
+    expect(rebooted.fontSize).toBe('lg');
+  });
+
+  it('[Confirmation / UXL3-01] V26-INT-C03: 未解錠時の表示設定が新規金庫作成の初期 GlobalVaultPayload へ継承される', () => {
+    const { port } = createInMemoryStorage();
+    const prefStore = createBrowserDisplayPreferenceStore({ storage: port });
+
+    const preUnlock = applyDisplayPreferencePatch(
+      buildInitialGlobalPayloadWithDisplayPrefs(prefStore),
+      { darkMode: true, fontSize: 'lg' },
+      prefStore,
+    );
+
+    // New vault inherits current pre-unlock darkMode/fontSize
+    const newVaultInitial = buildInitialGlobalPayloadWithDisplayPrefs(prefStore, {
+      darkMode: preUnlock.darkMode,
+      fontSize: preUnlock.fontSize,
+    });
+    expect(newVaultInitial.darkMode).toBe(true);
+    expect(newVaultInitial.fontSize).toBe('lg');
+  });
+
+  it('[Confirmation / UXL3-02] V26-INT-C04: 既存金庫解錠時は暗号化金庫内設定を優先適用して B-17 へ同期し、ロック後も表示設定を維持する', () => {
+    const { port, map } = createInMemoryStorage();
+    const prefStore = createBrowserDisplayPreferenceStore({ storage: port });
+    prefStore.save({ darkMode: true, fontSize: 'lg' });
+
+    // Existing vault has { darkMode: false, fontSize: 'sm' }
+    const decryptedVaultGlobal = {
+      ...createInitialGlobalPayload(),
+      darkMode: false,
+      fontSize: 'sm' as const,
+      actors: [
+        {
+          id: 'ACT-001',
+          scope: 'global' as const,
+          kind: 'person' as const,
+          realName: '架空太郎',
+          aliasName: '当事者A',
+          roleLabel: '当事者',
+          chatAliases: [],
+          notes: '',
+          createdAtIso: '2026-04-01T00:00:00.000Z',
+          updatedAtIso: '2026-04-01T00:00:00.000Z',
+        },
+      ],
+    };
+
+    const syncedUnlocked = mergeUnlockedGlobalPayloadAndSyncDisplayPrefs(
+      decryptedVaultGlobal,
+      prefStore,
+    );
+    expect(syncedUnlocked.darkMode).toBe(false);
+    expect(syncedUnlocked.fontSize).toBe('sm');
+    expect(map.get(DISPLAY_PREFERENCE_STORAGE_KEY)).toBe('{"darkMode":false,"fontSize":"sm"}');
+
+    // Lock vault: sensitive data wiped, display prefs preserved
+    const afterLock = resetGlobalPayloadPreservingDisplayPrefs(syncedUnlocked, prefStore);
+    expect(afterLock.darkMode).toBe(false);
+    expect(afterLock.fontSize).toBe('sm');
+    expect(afterLock.actors).toHaveLength(0);
+  });
+
+  it('[Falsification #5/#6/#8] V26-INT-F01: localStorage 完全遮断環境（SecurityError）でも未解錠テーマ/文字サイズ切替がメモリ上で正常継続する', () => {
+    const blockedPort: KeyValueStoragePort = {
+      getItem: () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+      setItem: () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+      removeItem: () => {
+        throw new DOMException('blocked', 'SecurityError');
+      },
+    };
+    const prefStore = createBrowserDisplayPreferenceStore({ storage: blockedPort });
+
+    const initial = buildInitialGlobalPayloadWithDisplayPrefs(prefStore);
+    expect(initial.darkMode).toBe(DEFAULT_LOCAL_DISPLAY_PREFERENCES.darkMode);
+    expect(initial.fontSize).toBe(DEFAULT_LOCAL_DISPLAY_PREFERENCES.fontSize);
+
+    const next = applyDisplayPreferencePatch(
+      initial,
+      { darkMode: true, fontSize: 'lg' },
+      prefStore,
+    );
+    expect(next.darkMode).toBe(true);
+    expect(next.fontSize).toBe('lg');
+  });
+
+  it('[Falsification #7/#11] V26-INT-F02: 全ライフサイクル完了後もローカルストレージに非機密 2 キーのみ保存され PII が 0 バイトである', () => {
+    const { port, map } = createInMemoryStorage();
+    const prefStore = createBrowserDisplayPreferenceStore({ storage: port });
+
+    const base = buildInitialGlobalPayloadWithDisplayPrefs(prefStore);
+    const updated = applyDisplayPreferencePatch(
+      {
+        ...base,
+        actors: [
+          {
+            id: 'ACT-PII',
+            scope: 'global',
+            kind: 'person',
+            realName: '架空太郎',
+            aliasName: '当事者A',
+            roleLabel: '当事者',
+            chatAliases: [],
+            notes: 'Synthetic-Demo-Vault-2026!#99',
+            createdAtIso: '2026-04-01T00:00:00.000Z',
+            updatedAtIso: '2026-04-01T00:00:00.000Z',
+          },
+        ],
+      },
+      { darkMode: true, fontSize: 'sm' },
+      prefStore,
+    );
+    resetGlobalPayloadPreservingDisplayPrefs(updated, prefStore);
+
+    expect(Array.from(map.keys())).toEqual([DISPLAY_PREFERENCE_STORAGE_KEY]);
+    const rawStored = map.get(DISPLAY_PREFERENCE_STORAGE_KEY) ?? '';
+    const parsed = JSON.parse(rawStored) as Record<string, unknown>;
+    expect(Object.keys(parsed).sort()).toEqual(['darkMode', 'fontSize']);
+    for (const sensitive of ['架空太郎', 'Synthetic-Demo-Vault', 'ACT-PII', 'actors']) {
+      expect(rawStored).not.toContain(sensitive);
+    }
+  });
+
+  // --------------------------------------------------------------------------
+  // V26-INT-C05 / UXL4-01..02 / UXL4-08: 画面フォント・同梱フォント・README 静的整合
+  // --------------------------------------------------------------------------
+  it('[Confirmation / UXL4-01 / UXL4-02 / UXL4-08] V26-INT-C05: index.html・src/index.css・public/fonts・README.md が BIZ UDPGothic 統一と公式ギャラリー導線を満たす', () => {
+    const indexHtml = read('index.html');
+    const indexCss = read('src/index.css');
+    const readme = read('README.md');
+
+    // UXL4-02: BIZ UDPGothic unified, Noto Sans JP removed
+    expect(indexHtml).toContain('BIZ+UDPGothic');
+    expect(indexHtml).not.toContain('Noto+Sans+JP');
+    expect(indexHtml).not.toContain('Noto Sans JP');
+    expect(indexCss).toContain('BIZ UDPGothic');
+    expect(indexCss).toContain('/fonts/BIZUDPGothic-Regular.ttf');
+    expect(indexCss).not.toContain('Noto Sans JP');
+
+    // UXL4-01 & UXL4-08: bundled font exists (<8MB), legacy unifont removed
+    const bizFontAbs = path.join(REPO_ROOT, BIZ_UDP_GOTHIC_REPO_RELATIVE_PATH);
+    expect(fs.existsSync(bizFontAbs)).toBe(true);
+    expect(fs.statSync(bizFontAbs).size).toBeLessThan(8 * 1024 * 1024);
+    expect(fs.existsSync(path.join(REPO_ROOT, 'public/fonts/unifont_jp.ttf'))).toBe(false);
+
+    // REQ-193 (AC-08): README gallery link + synthetic demo note
+    expect(readme).toContain('https://jakenjarvis.github.io/ShokoBan/');
+    expect(readme).toMatch(/合成.*デモ|架空.*データ/);
+
+    // UXL4-08: zero tracked files under visual-site/
+    if (fs.existsSync(path.join(REPO_ROOT, '.git'))) {
+      const trackedVisual = execSync('git ls-files visual-site/', {
+        cwd: REPO_ROOT,
+        encoding: 'utf8',
+      });
+      expect(trackedVisual.trim()).toBe('');
+    } else {
+      expect(fs.existsSync(path.join(REPO_ROOT, 'visual-site'))).toBe(false);
+    }
+  });
+
+  // --------------------------------------------------------------------------
+  // Phase 4C 層 2: 全対象 5 親コンテナ実配線・実描画検証（UXL2-01..UXL2-05）
+  // --------------------------------------------------------------------------
+  it('[UXL2-01] src/App.tsx とストアスライスが未解錠 4 画面へ darkMode / fontSize / onToggleDarkMode / onChangeFontSize および組込 ShareGuestViewer へ embeddedInUnifiedShell={true} を全配線している', () => {
+    const appSrc = read('src/App.tsx');
+    const storeSrc = read('src/store/vaultStore.tsx');
+    const syncSrc = read('src/store/slices/useSyncSlice.ts');
+    const sessionSrc = read('src/store/slices/useSessionSlice.ts');
+
+    // Store pre-unlock & sync wiring
+    expect(storeSrc).toContain('buildInitialGlobalPayloadWithDisplayPrefs');
+    expect(syncSrc).toContain('applyDisplayPreferencePatch');
+    expect(sessionSrc).toContain('mergeUnlockedGlobalPayloadAndSyncDisplayPrefs');
+    expect(sessionSrc).toContain('resetGlobalPayloadPreservingDisplayPrefs');
+
+    // App.tsx handler & full wiring across all 4 standalone screens
+    expect(appSrc).toContain('handleChangeFontSize');
+    for (const componentName of [
+      'LandingPage',
+      'HelpPage',
+      'VaultGateScreen',
+      'ShareGuestViewer',
+    ]) {
+      const tags = appSrc.match(new RegExp(`<${componentName}[\\s\\S]*?\\/>`, 'g')) ?? [];
+      expect(tags.length, `${componentName} render count`).toBeGreaterThanOrEqual(1);
+      for (const tag of tags) {
+        expect(tag, `${componentName} darkMode`).toContain('darkMode=');
+        expect(tag, `${componentName} fontSize`).toContain('fontSize=');
+        expect(tag, `${componentName} onToggleDarkMode`).toContain('onToggleDarkMode=');
+        expect(tag, `${componentName} onChangeFontSize`).toContain('onChangeFontSize=');
+      }
+    }
+
+    // Embedded ShareGuestViewer receives embeddedInUnifiedShell={true}
+    const shareTags = appSrc.match(/<ShareGuestViewer[\s\S]*?\/>/g) ?? [];
+    expect(shareTags.length).toBeGreaterThanOrEqual(2);
+    expect(shareTags.some((t) => t.includes('embeddedInUnifiedShell={true}'))).toBe(true);
+  });
+
+  it('[UXL2-02 / UXL4-03] LandingPage が独立時 U-28 (landing-topbar) を描画し組込時は非重複、旧独自 <header> 0 件である', () => {
+    const src = read('src/components/LandingPage.tsx');
+    expect(src).not.toMatch(/<header\b/);
+    expect(src).toContain('StandaloneTopBar');
+
+    const standaloneHtml = renderToStaticMarkup(
+      <LandingPage
+        hasExistingVault={false}
+        isUnlocked={false}
+        embeddedInUnifiedShell={false}
+        darkMode={false}
+        fontSize="md"
+        onToggleDarkMode={vi.fn()}
+        onChangeFontSize={vi.fn()}
+        onStartApp={vi.fn()}
+        onRestoreBackup={vi.fn()}
+        onOpenHelp={vi.fn()}
+        onOpenGuestShare={vi.fn()}
+      />,
+    );
+    expect(standaloneHtml).toContain('data-testid="landing-topbar"');
+    expect(standaloneHtml).toContain('data-testid="landing-topbar-theme-toggle"');
+    expect(standaloneHtml).toContain('data-testid="landing-topbar-font-size-trigger"');
+
+    const embeddedHtml = renderToStaticMarkup(
+      <LandingPage
+        hasExistingVault={true}
+        isUnlocked={true}
+        embeddedInUnifiedShell={true}
+        darkMode={true}
+        fontSize="lg"
+        onToggleDarkMode={vi.fn()}
+        onChangeFontSize={vi.fn()}
+        onStartApp={vi.fn()}
+        onRestoreBackup={vi.fn()}
+        onOpenHelp={vi.fn()}
+        onOpenGuestShare={vi.fn()}
+      />,
+    );
+    expect(embeddedHtml).not.toContain('data-testid="landing-topbar"');
+  });
+
+  it('[UXL2-03 / UXL4-03] HelpPage が独立時 U-28 (help-topbar) を描画し組込時は非重複、旧独自 <header> 0 件である', () => {
+    const src = read('src/components/HelpPage.tsx');
+    expect(src).not.toMatch(/<header\b/);
+    expect(src).toContain('StandaloneTopBar');
+
+    const standaloneHtml = renderToStaticMarkup(
+      <HelpPage
+        returnToPage="landing"
+        isUnlocked={false}
+        hasExistingVault={false}
+        embeddedInUnifiedShell={false}
+        darkMode={true}
+        fontSize="lg"
+        onToggleDarkMode={vi.fn()}
+        onChangeFontSize={vi.fn()}
+        onReturn={vi.fn()}
+        onOpenApp={vi.fn()}
+        onOpenLanding={vi.fn()}
+      />,
+    );
+    expect(standaloneHtml).toContain('data-testid="help-topbar"');
+    expect(standaloneHtml).toContain('data-testid="help-topbar-theme-toggle"');
+    expect(standaloneHtml).toContain('data-testid="help-topbar-font-size-trigger"');
+
+    const embeddedHtml = renderToStaticMarkup(
+      <HelpPage
+        returnToPage="app"
+        isUnlocked={true}
+        hasExistingVault={true}
+        embeddedInUnifiedShell={true}
+        darkMode={false}
+        fontSize="md"
+        onToggleDarkMode={vi.fn()}
+        onChangeFontSize={vi.fn()}
+        onReturn={vi.fn()}
+        onOpenApp={vi.fn()}
+        onOpenLanding={vi.fn()}
+      />,
+    );
+    expect(embeddedHtml).not.toContain('data-testid="help-topbar"');
+  });
+
+  it('[UXL2-04 / UXL4-03] VaultGateScreen が旧独自 <header> 0 件で U-28 (vault-gate-topbar) を完全結線している', () => {
+    const src = read('src/components/VaultGateScreen.tsx');
+    expect(src).not.toMatch(/<header\b/);
+    expect(src).toContain('StandaloneTopBar');
+    expect(src).toContain('testIdPrefix="vault-gate-topbar"');
+    expect(src).toContain('fontSize');
+    expect(src).toContain('onChangeFontSize');
+    // Also verify VaultGateScreen export symbol stays valid
+    expect(typeof VaultGateScreen).toBe('function');
+  });
+
+  it('[UXL2-05 / UXL4-03] ShareGuestViewer が独立時 U-28 (share-guest-topbar) を描画し組込時は非重複、旧独自 <header> 0 件である', () => {
+    const src = read('src/components/ShareGuestViewer.tsx');
+    expect(src).not.toMatch(/<header\b/);
+    expect(src).toContain('StandaloneTopBar');
+
+    // Mock window.location.hash safely in Node SSR environment
+    const origWindow = globalThis.window;
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      writable: true,
+      value: { location: { hash: '' } },
+    });
+    try {
+      const standaloneHtml = renderToStaticMarkup(
+        <ShareGuestViewer
+          shareId={null}
+          onExit={vi.fn()}
+          embeddedInUnifiedShell={false}
+          darkMode={false}
+          fontSize="md"
+          onToggleDarkMode={vi.fn()}
+          onChangeFontSize={vi.fn()}
+        />,
+      );
+      expect(standaloneHtml).toContain('data-testid="share-guest-topbar"');
+      expect(standaloneHtml).toContain('data-testid="share-guest-topbar-theme-toggle"');
+      expect(standaloneHtml).toContain('data-testid="share-guest-topbar-font-size-trigger"');
+
+      const embeddedHtml = renderToStaticMarkup(
+        <ShareGuestViewer
+          shareId={null}
+          onExit={vi.fn()}
+          embeddedInUnifiedShell={true}
+          darkMode={true}
+          fontSize="lg"
+          onToggleDarkMode={vi.fn()}
+          onChangeFontSize={vi.fn()}
+        />,
+      );
+      expect(embeddedHtml).not.toContain('data-testid="share-guest-topbar"');
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        configurable: true,
+        writable: true,
+        value: origWindow,
+      });
+    }
+  });
+
+  // --------------------------------------------------------------------------
+  // Phase 4C 層 4: 横断機械スキャン追加確認 & 公開ギャラリービルダー検証（UXL3-07 / UXL4-06）
+  // --------------------------------------------------------------------------
+  it('[UXL3-07 / UXL4-06 / V26-INT-F03] visualReportBuilder が schemaVersion=2・失敗先頭ピン留め・XSS エスケープ・内部管理 ID 0 件・合成データ注記を満たす', () => {
+    const passRec: VisualCaseRecordV2 = {
+      id: 'standalone-landing-pc-light',
+      title: 'トップ画面（PC・ライト）',
+      category: 'standalone',
+      route: '/',
+      viewport: { width: 1280, height: 800 },
+      theme: 'light',
+      fontSize: 'md',
+      image: 'standalone-landing-pc-light.png',
+      relativePath: 'latest/standalone-landing-pc-light.png',
+      publicUrl: 'https://jakenjarvis.github.io/ShokoBan/latest/standalone-landing-pc-light.png',
+      status: 'pass',
+      errors: [],
+      metrics: EMPTY_QUALITY_METRICS,
+    };
+    const failRec: VisualCaseRecordV2 = {
+      ...passRec,
+      id: 'quality-mobile-workspace-dark-lg',
+      title: 'モバイル画面 <script>alert(1)</script>',
+      category: 'quality',
+      theme: 'dark',
+      fontSize: 'lg',
+      status: 'fail',
+      errors: ['Horizontal overflow: <img src=x onerror=alert(1)>'],
+    };
+
+    const manifest = buildVisualManifestV2([passRec, failRec], {
+      generatedAt: '2026-04-01T00:00:00.000Z',
+      commitSha: 'abc1234',
+      runId: '1',
+      runNumber: '1',
+      repository: 'jakenjarvis/ShokoBan',
+      baseUrl: 'https://jakenjarvis.github.io/ShokoBan',
+    });
+
+    expect(manifest.schemaVersion).toBe(2);
+    expect(manifest.syntheticDataOnly).toBe(true);
+    expect(manifest.summary.total).toBe(2);
+    expect(manifest.summary.passed).toBe(1);
+    expect(manifest.summary.failed).toBe(1);
+    expect(manifest.summary.allPassed).toBe(false);
+    expect(manifest.summary.byCategory.standalone.passed).toBe(1);
+    expect(manifest.summary.byCategory.quality.failed).toBe(1);
+
+    const html = buildVisualGalleryHtml(manifest);
+    // Failure pinned before <main>
+    const failPinIdx = html.indexOf('class="fail-pin"');
+    const mainIdx = html.indexOf('<main>');
+    expect(failPinIdx).toBeGreaterThan(-1);
+    expect(failPinIdx).toBeLessThan(mainIdx);
+    // XSS escaped
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).not.toContain('<img src=x');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    // Synthetic data note present
+    expect(html).toContain('合成デモデータ');
+    // Zero internal IDs in gallery user-facing output
+    expect(html).not.toMatch(/\bREQ-\d+\b|\b[DOBAU]-\d{2}\b|\bPhase\s*\d+\b|\bSSOT\b/);
+    // Zero-pill in gallery CSS
+    expect(html).not.toContain('9999px');
+  });
+
+  // --------------------------------------------------------------------------
+  // Phase 7 White-Box Falsification (WB-V26-08..WB-V26-11)
+  // --------------------------------------------------------------------------
+  it('[White-Box Falsification] WB-V26-08: displayPreferenceLifecycle は非表示パッチ時に不要書込せず、不正値パッチや破損復号値を安全正規化する', () => {
+    const { port } = createInMemoryStorage();
+    const saveSpy = vi.spyOn(port, 'setItem');
+    const prefStore = createBrowserDisplayPreferenceStore({ storage: port });
+    const base = buildInitialGlobalPayloadWithDisplayPrefs(prefStore);
+
+    // Non-display patch must NOT write to localStorage
+    const afterNonDisplay = applyDisplayPreferencePatch(base, { autoLockMinutes: 30 }, prefStore);
+    expect(afterNonDisplay.darkMode).toBe(false);
+    expect(afterNonDisplay.fontSize).toBe('md');
+    expect(saveSpy).not.toHaveBeenCalled();
+
+    // Invalid fontSize in patch preserves previous valid fontSize
+    const afterDark = applyDisplayPreferencePatch(
+      base,
+      { darkMode: true, fontSize: 'lg' },
+      prefStore,
+    );
+    const afterBadFont = applyDisplayPreferencePatch(
+      afterDark,
+      { fontSize: 'invalid-size' as unknown as 'md' },
+      prefStore,
+    );
+    expect(afterBadFont.darkMode).toBe(true);
+    expect(afterBadFont.fontSize).toBe('lg');
+
+    // Corrupted decryptedGlobal display fields sanitize safely without throwing
+    const corruptedUnlocked = {
+      ...createInitialGlobalPayload(),
+      darkMode: 'yes' as unknown as boolean,
+      fontSize: 'broken' as unknown as 'md',
+    };
+    const merged = mergeUnlockedGlobalPayloadAndSyncDisplayPrefs(corruptedUnlocked, prefStore);
+    expect(merged.darkMode).toBe(false);
+    expect(merged.fontSize).toBe('md');
+  });
+
+  it('[White-Box Falsification] WB-V26-09: useSessionSlice.createNewVault が setGlobalData(initGlobal) と同期して bridge.globalDataRef.current を更新し、直後の設定更新競合を防ぐ', () => {
+    const sessionSrc = read('src/store/slices/useSessionSlice.ts');
+    const createBlockIdx = sessionSrc.indexOf('const createNewVault = useCallback');
+    const createEndIdx = sessionSrc.indexOf(
+      'return { ok: true, value: { recoveryKey } };',
+      createBlockIdx,
+    );
+    expect(createBlockIdx).toBeGreaterThan(-1);
+    expect(createEndIdx).toBeGreaterThan(createBlockIdx);
+    const createBlock = sessionSrc.slice(createBlockIdx, createEndIdx);
+    expect(createBlock).toContain('setGlobalData(initGlobal)');
+    expect(createBlock).toContain('bridge.globalDataRef.current = initGlobal');
+  });
+
+  it('[White-Box Falsification] WB-V26-10: LandingPage / HelpPage の全操作ボタンに 44px 未満指定（min-h-[36px] 等）が残存せず、HelpPage タブバーが折り返し対応している', () => {
+    const landingSrc = read('src/components/LandingPage.tsx');
+    const helpSrc = read('src/components/HelpPage.tsx');
+    const buttonGroupSrc = read('src/components/ui/buttonGroupStyles.ts');
+
+    expect(landingSrc).not.toMatch(/min-h-\[(?:[123]\d|4[0-3])px\]/);
+    expect(helpSrc).not.toMatch(/min-h-\[(?:[123]\d|4[0-3])px\]/);
+    expect(buttonGroupSrc).toContain('flex-wrap');
+    expect(buttonGroupSrc).toContain('min-h-[44px]');
+  });
+
+  it('[White-Box Falsification] WB-V26-11: AppShell の 375px モバイルヘッダーが補助タイマーアイコン (reauth / auto-lock) を sm 未満で隠し、AI相談・設定ボタンへ min-w-[44px] を付与して横溢れとタップ領域不足を防止する', () => {
+    const shellSrc = read('src/components/AppShell.tsx');
+
+    // reauth and auto-lock triggers hidden below sm so 375px mobile header fits <= 375px
+    const reauthSection = shellSrc.slice(
+      shellSrc.indexOf("if (spec.id === 'reauth')"),
+      shellSrc.indexOf("if (spec.id === 'auto-lock')"),
+    );
+    const autoLockSection = shellSrc.slice(
+      shellSrc.indexOf("if (spec.id === 'auto-lock')"),
+      shellSrc.indexOf("if (spec.id === 'workspace')"),
+    );
+    expect(reauthSection).toContain('hidden sm:inline-flex');
+    expect(autoLockSection).toContain('hidden sm:inline-flex');
+
+    // Mobile icon-only collapsed AI相談 & 設定 buttons keep >= 44px width
+    const aiBtnSection = shellSrc.slice(
+      shellSrc.indexOf('ariaLabel="AI相談パネルを開閉"') - 200,
+      shellSrc.indexOf('ariaLabel="AI相談パネルを開閉"') + 450,
+    );
+    const settingsBtnSection = shellSrc.slice(
+      shellSrc.indexOf('ariaLabel="表示・環境設定を開く"') - 200,
+      shellSrc.indexOf('ariaLabel="表示・環境設定を開く"') + 450,
+    );
+    expect(aiBtnSection).toContain('min-w-[44px]');
+    expect(settingsBtnSection).toContain('min-w-[44px]');
+  });
+});

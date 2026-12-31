@@ -1,7 +1,7 @@
 # 証拠番（ShokoBan）責務設計書（IF設計原本 / SSOT）
 
-> **位置づけ**: 本書は、最上位プロダクト正本 [`docs/SPECIFICATION.md`](./SPECIFICATION.md)・[`docs/UX_UI_SPEC.md`](./UX_UI_SPEC.md)・バイナリコンテナ正本 [`docs/DATA_FORMAT_SPEC.md`](./DATA_FORMAT_SPEC.md)（および稼働中 `CHANGE.md`・`security_spec.md`・`firebase-blueprint.json`）の全要件を、[設計・開発原則](./norms/ENGINEERING_PRINCIPLES.md) および [責務分割・責務割当規範](./norms/RESPONSIBILITY_ALLOCATION.md) に基づき設計し、**SDD ステージ（Phase 0A/0B/0C → Phase 1: IF設計 → Phase 2: IF監査 ⇄ Phase 3: IFリファクタリング → Phase 2 最終監査 Pass）で全 89 部品（`A-01〜A-02`, `D-01〜D-37`, `B-01〜B-16`, `O-01〜O-07`, `U-01〜U-27`）へ確定する責務設計の唯一の正（原本）** である。
-> **後続工程との関係**: 全 89 個別 IF 定義書（`docs/interfaces/*.md`）および [`docs/ARCHITECTURE_LAYERS.md`](./ARCHITECTURE_LAYERS.md)・[`docs/INTERFACE_SPEC.md`](./INTERFACE_SPEC.md)（Phase 3 同期対象）は本書と対応し、後続の **Phase 4A/4B/4C（テスト＆UX/UIチェックリスト設計：`docs/TEST_DESIGN.md`）〜Phase 10（検収）** の設計原本となる。
+> **位置づけ**: 本書は、最上位プロダクト正本 [`docs/SPECIFICATION.md`](./SPECIFICATION.md)・[`docs/UX_UI_SPEC.md`](./UX_UI_SPEC.md)・バイナリコンテナ正本 [`docs/DATA_FORMAT_SPEC.md`](./DATA_FORMAT_SPEC.md)（および稼働中 `CHANGE.md`・`security_spec.md`・`firebase-blueprint.json`）の全要件を、[設計・開発原則](./norms/ENGINEERING_PRINCIPLES.md) および [責務分割・責務割当規範](./norms/RESPONSIBILITY_ALLOCATION.md) に基づき設計し、**SDD ステージ（Phase 0A/0B/0C → Phase 1: IF設計 → Phase 2: IF監査 ⇄ Phase 3: IFリファクタリング → Phase 2 最終監査 Pass）で全 91 部品（`A-01〜A-02`, `D-01〜D-37`, `B-01〜B-17`, `O-01〜O-07`, `U-01〜U-28`）へ確定する責務設計の唯一の正（原本）** である。
+> **後続工程との関係**: 全 91 個別 IF 定義書（`docs/interfaces/*.md`）および [`docs/ARCHITECTURE_LAYERS.md`](./ARCHITECTURE_LAYERS.md)・[`docs/INTERFACE_SPEC.md`](./INTERFACE_SPEC.md)（Phase 3 同期対象）は本書と対応し、後続の **Phase 4A/4B/4C（テスト＆UX/UIチェックリスト設計：`docs/TEST_DESIGN.md`）〜Phase 10（検収）** の設計原本となる。
 
 ---
 
@@ -78,11 +78,11 @@
           │
           ▼
 [3] pure-logic-boundary（純粋論理・境界防壁層）
-    ├─ 純粋 UI 部品サブ層（U-01〜U-16：src/components/pure/*）
+    ├─ 純粋 UI 部品サブ層（U-01〜U-16, U-28：src/components/pure/*）
     │     （複合ドメイン純粋 UI。U-17〜U-27 基礎部品＋Domain 契約のみ参照）
     ├─ UI 基礎部品サブ層（U-17〜U-27：src/components/primitives/*）
     │     （生 HTML コントロール・モーダル/ドロワー/メニュー/シートタブバー/メッセージドックの単一正本基礎層）
-    ├─ 境界防壁アダプタサブ層（B-01〜B-16：src/adapters/*, src/workers/*）
+    ├─ 境界防壁アダプタサブ層（B-01〜B-17：src/adapters/*, src/workers/*）
     │     │  （Boundary は同層内の Domain/Policy のみ参照可。他 Boundary 間の無秩序な相互依存は禁止）
     │     ▼
     └─ 純粋ドメイン・ポリシーサブ層（D-01〜D-37：src/domain/*）
@@ -92,14 +92,14 @@
 ### 層間依存・純粋性の機械検証ルール
 - `D-01〜D-37`（`src/domain/*`）: 同一サブ層内の契約・純粋部品のみ参照可。`fetch` / IndexedDB / Firestore / DOM / `fs` / `Date.now()` / 引数なし `new Date()` / `Math.random()` / `crypto.getRandomValues()` を全面禁止（時刻・乱数はポート注入。暦日計算の `new Date(Date.UTC(...))` のみ許可）。
 - `U-17〜U-27`（`src/components/primitives/*`）: Domain 型契約・正本定数および同一 `primitives/` 内のみ参照可。`src/components/pure/*` への逆流参照、`src/store/*`/`orchestrators/*`/`adapters/*`/`hooks/*` 参照、`window.`/`document.`・暗黙時刻/乱数・生 HEX/rgba・生 z-index・`rounded-full`・`border-l-4` を全面禁止。
-- `U-01〜U-16`（`src/components/pure/*`）: `U-17〜U-27` 基礎部品・Domain 型契約・正本定数・純粋ロジックおよび同一サブ層内純粋 UI 部品のみ参照可。生基礎 HTML コントロール直書き・ハードコーディング・Store/Adapter 参照を全面禁止（`REQ-155`, `REQ-156`, `REQ-181`）。
-- `B-01〜B-16`（`src/adapters/*`, `src/workers/*`）: `src/domain/*` のみ参照可。`orchestrator` / `components` / `hooks` への逆流依存を禁止。外部例外はすべて境界で捕捉し `Result<T, DomainError>` へ変換する。
+- `U-01〜U-16, U-28`（`src/components/pure/*`）: `U-17〜U-27` 基礎部品・Domain 型契約・正本定数・純粋ロジックおよび同一サブ層内純粋 UI 部品のみ参照可。生基礎 HTML コントロール直書き・ハードコーディング・Store/Adapter 参照を全面禁止（`REQ-155`, `REQ-156`, `REQ-181`）。
+- `B-01〜B-17`（`src/adapters/*`, `src/workers/*`）: `src/domain/*` のみ参照可。`orchestrator` / `components` / `hooks` への逆流依存を禁止。外部例外はすべて境界で捕捉し `Result<T, DomainError>` へ変換する。
 - `O-01〜O-07`（`src/orchestrators/*`）: `D-*` と `B-*` を組み合わせ、外部コンテキスト判定（早期リターン・ガード句）と実行順序のみを記述する。暗号詳細・金銭計算・APIプロトコル詳細を直接記述しない。
-- UI コンテナ / Hooks（`src/components/*`［`pure/`・`primitives/` 除く］, `src/hooks/*`）: `O-01〜O-07`・ポリシー部品・純粋 UI 部品（`U-01〜U-16`）・基礎 UI 部品（`U-17〜U-27`）へ操作・描画を委譲し、`src/adapters/*` への直接インポート・基礎部品外での生 `<button>`/`<input>`/`<select>`/`<textarea>` 直書き（`[UI/FOUNDATION-ONLY]`）・カタログ/色/z-index の直書きを禁止する。
+- UI コンテナ / Hooks（`src/components/*`［`pure/`・`primitives/` 除く］, `src/hooks/*`）: `O-01〜O-07`・ポリシー部品・純粋 UI 部品（`U-01〜U-16, U-28`）・基礎 UI 部品（`U-17〜U-27`）へ操作・描画を委譲し、`src/adapters/*` への直接インポート・基礎部品外での生 `<button>`/`<input>`/`<select>`/`<textarea>` 直書き（`[UI/FOUNDATION-ONLY]`）・カタログ/色/z-index の直書きを禁止する。
 
 ---
 
-## 4. 全89責務部品カタログ（Step 4〜6：拡張 CRC 定義・v2.5 Phase 3 同期済）
+## 4. 全91責務部品カタログ（Step 4〜6：拡張 CRC 定義・v2.6 Phase 1 起草済）
 
 ### 4.1 生存調停層（`survival-arbiter`：2部品）
 
@@ -192,7 +192,7 @@
 | **D-27** | `SyncConflictResolver` | オフライン/マルチデバイス同期時のリビジョン番号・ETag・更新ハッシュ比較による高速前進／非破壊競合コピー保全／マージ要確認判定、オフラインキュー重複統合、および暗号化鍵ヘッダー（`vault-config`）の決定的マージ計画（Tombstone-Wins 消去追従・新規事案アンラップ対象抽出・リモートパスフレーズ/Argon2id 変更検知時安全ロック誘導）を行う。 | ネットワーク同期実行、UI 競合ダイアログ表示、暗号復号/アンラップ実行。 | ローカル・リモート双方のメタデータおよび復号済鍵ヘッダースナップショット供給。 | リビジョン単調性検証、データ上書き損失ゼロ、鍵ヘッダーのテナント不一致拒否（`INVARIANT_VIOLATION`）・プロトタイプ汚染拒否・`shreddedCaseIds` 和集合優先（Tombstone-Wins）・リモート認証世代進捗時は旧セッションでの新規事案アンラップを停止し再解錠要求フラグを返却。 | `evaluateSyncState`, `coalesceOfflineQueueEntry`, `planConflictResolution`, `planVaultKeyHeaderMerge` | 競合解決・鍵ヘッダー同期アルゴリズム変更時 |
 | **D-28** | `VaultBackupSerializer` | `.shokoban-vault` バイナリ暗号化コンテナ（[`docs/DATA_FORMAT_SPEC.md`](./DATA_FORMAT_SPEC.md)）のバージョン共通 14B プレフィックス・152B 外層ヘッダ・64KiB パディング・52B 内層ヘッダ＆生バイナリ原本フレーム・`manifestSha256` 定数時間検証・正規化バンドル検証・参照中 Blob キー網羅列挙を純粋同期関数で遂行する（旧 `.shokoban-vault.json` v1/v2 互換は完全廃止）。 | ファイルダウンロード/読込、外側コンテナ暗号化・DEFLATE 圧縮/展開・SemVer 双方向互換ディスパッチ（`B-16`）。 | バックアップ対象の全暗号化チャンク・全暗号化 Blob（クラウド未キャッシュ事前取得済）の供給、注入時刻。 | SemVer `1.0.0` 一致、14B/152B/52B 固定長＆ビッグエンディアン整合、末尾ゴミ禁止、禁止プロトタイプキー拒否、Base64 剥離生バイナリ長一致、`manifestSha256` 定数時間比較一致。 | `parseDataFormatSemVer`, `formatDataFormatSemVer`, `validateCanonicalBundle`, `parseContainerVersionPrefix`, `serializeOuterHeaderV1`, `parseOuterHeader`, `padOuterPlaintext`, `unpadOuterPlaintext`, `prepareInnerPayloadV1`, `assembleInnerPayloadV1`, `parseInnerHeaderV1`, `decodeAndVerifyInnerPayloadV1`, `collectReferencedBlobKeys` | バックアップ正規バンドル・ワイヤフレーム構造改定時 |
 | **D-29** | `ScopedSharePolicyEngine` | 使い捨て共有鍵（`SK`）による限定 E2EE 共有のパッケージ契約・URL `#key=` フラグメント生成/解析・任意パスコード KDF 結合・閲覧権限/期限/単調回数上限の不変条件を検証する。 | Firestore 通信、HTML ファイル書出、暗号化 Worker 実行。 | 共有モード選択、現在時刻の注入、オーナー確認。 | 鍵の URL クエリ非含有（`#fragment` 限定）、`maxViews` 範囲（1〜100）、有効期限未来日、失効/上限到達時の終端状態判定。 | `validateScopedShareSpec`, `buildShareUrlWithFragment`, `parseShareFragmentKey`, `derivePasscodeBoundShareKey`, `evaluateShareAccessState` | 共有トークン規約・パスコードKDF方式変更時 |
-| **D-30** | `VaultConfigPolicy` | 金庫運用設定（Mode A/B/C-1/C-2 遷移制約、Argon2id メモリ/反復安全下限、自動ロック時間範囲＆5 段階プリセット `5 / 15 / 30 / 60 / 120` 分［パスフレーズ不要即時切替］、バックグラウンド自動ロック 4 段階設定 `disabled` / `immediate` / `1m` / `5m`［既定 `'5m'`・パスフレーズ不要切替・`visibilitychange` 評価］、マスターパスフレーズ再認証猶予プリセット `always`/`5m`/`15m`/`30m`/`until-lock` の有効性・厳格化時セッション破棄、2 種セキュリティタイマーの役割対比記述子 `describeSecurityTimerRoles`、保護操作別認証要否判定 `evaluateProtectedActionReauth`、ロック方式 2 種記述子 `listLockModeDescriptors`、配色切替緩やかフェード時間 `resolveThemeTransitionTiming`、3段階フォントサイズ、BYO Firebase 公開設定構造）を検証・正規化する。 | Firebase 初期化、永続化、認証実行、Argon2id Worker 実行。 | 設定変更操作の受付、対象アクション種別、視覚軽減設定、タブ非表示時刻＆現在時刻・再認証済タイムスタンプ注入。 | Argon2id 安全下限（低性能端末フォールバック下限割れ拒否）、自動ロック秒数境界＆5プリセット昇順一意、バックグラウンド自動ロック 4 方針検証＆経過時間判定（`'disabled'` は非ロック・`'immediate'` は隠蔽時即ロック・`'1m'`/`'5m'` は閾値到達でロック・`pagehide` 時は方針不問で無条件 Zeroize）、2種タイマー役割説明文の内部 ID ゼロ、再認証プリセット切替はパスフレーズ不要（厳格化/`always`時は既存セッション即時破棄）、完全消去は常時認証必須＆完全ロックは鍵破棄済のため常時全解錠、BYO Firebase 必須フィールド形式検証。 | `validateRuntimeConfig`, `validateByoFirebaseConfig`, `resolveSafeArgon2Params`, `listArgon2Presets`, `classifyArgon2Preset`, `validateAutoLockMinutes`, `listAutoLockPresets`, `listBackgroundLockPolicies`, `validateBackgroundLockPolicy`, `evaluateBackgroundLock`, `describeSecurityTimerRoles`, `validateFontSizePreset`, `listReauthTimeoutPresets`, `validateReauthTimeoutPreset`, `evaluateReauthSessionValid`, `evaluateReauthPolicyTransition`, `evaluateProtectedActionReauth`, `listLockModeDescriptors`, `resolveThemeTransitionTiming` | 運用設定項目・再認証/自動ロック/バックグラウンド自動ロックポリシー・暗号強化基準改定時 |
+| **D-30** | `VaultConfigPolicy` | 金庫運用設定（Mode A/B/C-1/C-2 遷移制約、Argon2id メモリ/反復安全下限、自動ロック時間範囲＆5 段階プリセット `5 / 15 / 30 / 60 / 120` 分［パスフレーズ不要即時切替］、バックグラウンド自動ロック 4 段階設定 `disabled` / `immediate` / `1m` / `5m`［既定 `'5m'`・パスフレーズ不要切替・`visibilitychange` 評価］、マスターパスフレーズ再認証猶予プリセット `always`/`5m`/`15m`/`30m`/`until-lock` の有効性・厳格化時セッション破棄、2 種セキュリティタイマーの役割対比記述子 `describeSecurityTimerRoles`、保護操作別認証要否判定 `evaluateProtectedActionReauth`、ロック方式 2 種記述子 `listLockModeDescriptors`、配色切替緩やかフェード時間 `resolveThemeTransitionTiming`、3段階フォントサイズ正本カタログ `DISPLAY_FONT_SIZE_CATALOG` ＆ 未解錠非機密表示プリファレンス 2 項目限定の検証/JSON解析/シリアライズ［`DISPLAY_PREFERENCE_STORAGE_KEY`］、BYO Firebase 公開設定構造）を検証・正規化する。 | Firebase 初期化、永続化（`B-02` / `B-17`）、認証実行、Argon2id Worker 実行。 | 設定変更操作の受付、対象アクション種別、視覚軽減設定、タブ非表示時刻＆現在時刻・再認証済タイムスタンプ注入。 | Argon2id 安全下限（低性能端末フォールバック下限割れ拒否）、自動ロック秒数境界＆5プリセット昇順一意、バックグラウンド自動ロック 4 方針検証＆経過時間判定、2種タイマー役割説明文の内部 ID ゼロ、再認証プリセット切替はパスフレーズ不要（厳格化/`always`時は既存セッション即時破棄）、完全消去は常時認証必須、非機密表示プリファレンスは `{ darkMode, fontSize }` 2 キー厳格限定＆プロトタイプ汚染/1024文字超過拒否＆PII 1 バイトも平文出力禁止、BYO Firebase 必須フィールド形式検証。 | `validateRuntimeConfig`, `validateByoFirebaseConfig`, `resolveSafeArgon2Params`, `listArgon2Presets`, `classifyArgon2Preset`, `validateAutoLockMinutes`, `listAutoLockPresets`, `listBackgroundLockPolicies`, `validateBackgroundLockPolicy`, `evaluateBackgroundLock`, `describeSecurityTimerRoles`, `validateFontSizePreset`, `listDisplayFontSizeOptions`, `validateDisplayFontSizeKey`, `resolveDisplayFontSizePx`, `toFontSizePreset`, `fromFontSizePreset`, `validateLocalDisplayPreferences`, `parseLocalDisplayPreferencesJson`, `serializeLocalDisplayPreferences`, `resolveSafeLocalDisplayPreferences`, `listReauthTimeoutPresets`, `validateReauthTimeoutPreset`, `evaluateReauthSessionValid`, `evaluateReauthPolicyTransition`, `evaluateProtectedActionReauth`, `listLockModeDescriptors`, `resolveThemeTransitionTiming` | 運用設定項目・再認証/自動ロック/バックグラウンド自動ロックポリシー・非機密表示プリファレンス・暗号強化基準改定時 |
 | **D-31** | `RelayUrlSecurityPolicy` | BYO-AI 直接接続およびゼロログ CORS リレー（`/api/ai/relay`）の転送先 URL について、HTTPS 強制およびプライベート IP・ループバック・リンクローカル・クラウドメタデータ IP 遮断（SSRF 防御）を検証する。 | HTTP リクエスト実行、DNS 解決 I/O、API キー保管。 | ローカル LLM 直接接続（ブラウザ内）かリレー経由かの区別。 | リレー経由時は `https:` 限定、IPv4/IPv6 プライベート・`127.0.0.0/8`・`169.254.169.254`・`localhost`・資格情報埋込 URL 全面拒否。 | `validateRelayTargetUrl`, `validateLocalLlmEndpoint` | SSRF 遮断ポリシー・許可プロトコル更新時 |
 
 #### グループ K：PWA 両 OS 導入案内・UI 動線/モーダレス窓・多角視点ノードレイアウト・対話型 AI ツール基盤・安全 Markdown AST・マルチシート管理（`D-32〜D-37`）
@@ -208,7 +208,7 @@
 
 ---
 
-### 4.3 境界防壁アダプタサブ層（`pure-logic-boundary` / Boundary：16部品）
+### 4.3 境界防壁アダプタサブ層（`pure-logic-boundary` / Boundary：17部品）
 
 すべて **1外部技術／1プロトコル＝1部品** の原則に従い、外部例外をすべて `Result<T, DomainError>` へ変換する。上位層（`orchestrator` / UI）への依存を禁止する。
 
@@ -223,13 +223,14 @@
 | **B-07** | `EgovLawApiClient` | デジタル庁 e-Gov 法令 API v2 へブラウザから直接通信し、NFKC 正規化キャッシュキー生成（`EgovCacheKeyNormalizer`）と連動して法令名検索・条文本文キーワード検索（`/api/2/keyword`）・本文取得（JSON→XML フォールバック）・改正履歴取得を行う。 | 法令ツリー解析（`D-21`）、キャッシュ保存判断。 | `D-21` | e-Gov API 通信仕様・エンドポイント変更時 |
 | **B-08** | `ByoAiClient` | 利用者登録済の任意 AI（ローカル LLM 直接 / クラウド AI 直接または `/api/ai/relay` 経由）へ単発完了・マルチターン＋OpenAI `tools` 対話・4 段階接続診断テスト・プロバイダ別ネイティブ `tools` 送信対応可否判定（`supportsNativeToolCalling`）を実行し、`content: null`・マルチパート配列・`reasoningText` 抽出・`truncatedByTokenLimit` 判定・プロファイル別タイムアウト・`maxTokens`・リレー `timeoutMs` 転送・外部 `AbortSignal` 中断（`ABORTED`）を処理する。 | 開発者 API キー保持、仮名化ルール計算（`D-19`）、プロンプト UI。 | `D-31`, `D-35` | AI プロバイダプロトコル（OpenAI/Anthropic/Gemini/Ollama）拡張時 |
 | **B-09** | `BrowserOcrAndPdfInspectAdapter` | ブラウザ完結の OCR テキスト抽出、PDF バイナリのパスワード保護暗号化辞書検査、および黒塗り・赤枠・矢印・テキスト注釈を含む画像/PDF ラスタライズ焼き込み変換を実行する。 | 加工レシピ検証（`D-08`）、原本改変。 | なし（Domain型のみ） | OCR エンジン（Tesseract.js 等）・PDF レンダラ変更時 |
-| **B-10** | `CourtPdfExportAdapter` | 提出用印刷 PDF（黒塗りページ＝ラスタライズ焼き込み、非黒塗りページ＝透明 OCR テキスト層埋め込み、証拠説明書・右上スタンプ・通しページ・組織図 PDF）のバイナリを生成する。 | 号証採番・加工可否判断（`D-08`, `D-23`）、ダウンロード UI。 | `D-08`, `D-23`, `B-09` | PDF 生成ライブラリ（`pdf-lib` 等）変更時 |
+| **B-10** | `CourtPdfExportAdapter` | 提出用印刷 PDF（黒塗りページ＝ラスタライズ焼き込み、非黒塗りページ＝透明 OCR テキスト層埋め込み、証拠説明書・右上スタンプ・通しページ・組織図 PDF・支払計算書 PDF）のバイナリを、画面・本番 PDF・テスト 3 者統一の同梱日本語フォント（`BIZ UDPGothic`・`BIZ_UDP_GOTHIC_PUBLIC_FONT_URL`）で生成する。 | 号証採番・加工可否判断（`D-08`, `D-23`）、ダウンロード UI。 | `D-08`, `D-23`, `B-09` | PDF 生成ライブラリ（`pdf-lib` 等）・同梱日本語フォント更新時 |
 | **B-11** | `PaymentExcelExportAdapter` | 支払経過・未払残高・遅延損害金計算書の構造データから Excel（`.xlsx`）ワークブックバイナリを生成する。 | 金額・遅延損害金計算（`D-12`, `D-13`）。 | `D-12`, `D-13` | Excel 生成ライブラリ（`xlsx` 等）変更時 |
 | **B-12** | `MintsZipExportAdapter` | mints/TreeeS 分割計画に基づき、メタデータ除去・100文字以内リネーム・多数当事者 CSV 同梱済の 200MB 分割 ZIP バイナリを生成する。 | 分割計画・ファイル名規則計算（`D-25`）。 | `D-25` | ZIP 圧縮ライブラリ（`jszip` 等）変更時 |
 | **B-13** | `OfficePreviewAdapter` | Word（`.docx`）/ Excel（`.xlsx`）バイナリからブラウザ内読取専用プレビュー用のテキスト・シート構造を安全に抽出する。 | ファイル編集・保存、原本改変。 | なし（Domain型のみ） | Office パースライブラリ変更時 |
 | **B-14** | `OfflineShareHtmlBuilder` | 暗号化済共有エンベロープを自己完結オフライン復号 HTML（厳密な XSS エスケープ付）として組み立てる。 | 共有鍵生成・共有ポリシー判定（`D-29`）、ネットワーク送信。 | `D-29` | オフライン共有パッケージ形式変更時 |
 | **B-15** | `ECertifiedMailDocxAdapter` | `D-24` で規格適合確認済みの e内容証明文書計画から、A4縦横・twips余白・half-pointフォント・縦書き指定・XMLエスケープを満たす有効な OOXML Word（`.docx`）バイナリを生成する。 | e内容証明規格判定（`D-24`）、仮名化置換（`D-19`）、ダウンロード UI。 | `D-24` | OOXML 生成ライブラリ変更・日本郵便電子内容証明形式改定時 |
 | **B-16** | `VaultContainerCompatibilityCodec` | [`docs/DATA_FORMAT_SPEC.md`](./DATA_FORMAT_SPEC.md) に定義された不透明バイナリ暗号化コンテナ（`.shokoban-vault`）について、152B 外側ヘッダ AAD 結合・外側二重カスケード AEAD・64KiB パディング・Authenticate-then-Decompress（`deflate-raw` 最大 128 MiB 制限）・52B 内側ヘッダ＆`manifestSha256` 定数時間検証・全登録 SemVer（現行 `1.0.0`）に対する双方向読み書き（`encode`/`decode`）互換維持層を提供する。 | 金庫状態管理、クラウド Blob 事前回収（`O-03`）、ブラウザファイルダウンロード UI、旧 `.shokoban-vault.json` 互換処理。 | `D-01`, `D-02`, `D-28`, `B-01` | コンテナ形式メジャー/マイナー世代追加（`2.0.0` 等）・圧縮/暗号スイート追加時 |
+| **B-17** | `BrowserDisplayPreferenceStore` | `D-30` 正本キー（`DISPLAY_PREFERENCE_STORAGE_KEY`）と厳密 2 項目シリアライザ／パーサを用い、非機密表示プリファレンス（`darkMode`・`fontSize`）のみを同期 Key-Value ストレージ（ブラウザ `localStorage`）へ例外ゼロで読み書き・消去する。 | 機密データ/PII/事案名保存、暗号化金庫同期優先判定、DOM クラス書換、IndexedDB 永続化（`B-02`）。 | `D-30` | デスクトップ設定ファイル・ブラウザ拡張ストレージ移行時 |
 
 ---
 
@@ -256,9 +257,9 @@
 - **共通⇄事案 横断管理ハブ（全 5 領域 2 ペイン並列画面：`cross-pseudonyms`, `cross-actors`, `cross-laws`［`U-10` 統合］, `cross-assets`, `cross-templates`・全一覧 `U-15` 適用）**: `D-04`, `D-09`, `D-19`, `D-33`, `O-02`, `O-05`, `U-10`, `U-15`
 - **全体設定・金庫（`global-ai`, `global-sync`, `global-vault`）＆ 操作ガイド・概要独立画面（`help-guide`, `help-security`, `help-modes`, `help-faq`, `overview`［テーマ同期］, `guest-share`［`U-15`］）**: `D-04`, `D-28`, `D-30`, `D-33`, `D-35`, `B-16`, `O-01`, `O-02`, `O-03`, `O-04`, `O-05`, `U-15`
 
-### 4.5 純粋 UI 部品サブ層（`pure-logic-boundary` / UI Components：16部品・v1.9〜v2.5）
+### 4.5 純粋 UI 部品サブ層（`pure-logic-boundary` / UI Components：17部品・v1.9〜v2.6）
 
-すべて **Store/Adapter/Hook 依存ゼロ・暗黙時刻/乱数ゼロ・正本カタログ/色/z-index/生基礎 HTML 要素のハードコードゼロ・Props 入力/コールバック出力完結** の複合ドメイン純粋プレゼンテーション部品とする（`REQ-155`, `REQ-156`, `REQ-174`, `REQ-178`, `REQ-179`, `REQ-181〜REQ-187`）。
+すべて **Store/Adapter/Hook 依存ゼロ・暗黙時刻/乱数ゼロ・正本カタログ/色/z-index/生基礎 HTML 要素のハードコードゼロ・Props 入力/コールバック出力完結** の複合ドメイン純粋プレゼンテーション部品とする（`REQ-155`, `REQ-156`, `REQ-174`, `REQ-178`, `REQ-179`, `REQ-181〜REQ-190`）。
 
 | ID | 部品名 | 責務（1文） | 非責務 | 協調部品（型契約のみ） | 交換境界 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -278,6 +279,7 @@
 | **U-14** | `UnifiedInteractiveCanvasViewport` | 全グラフィカルキャンバスシート共通の純粋操作ビューポート。旧 `top-bar` 説明帯・ホイール切替セレクトを廃止し、右下フローティングミニ操作ドック（`U-17`＋`UiHelpPopover` `U-25`）へ一元化する。 | カメラ数学/ルーティング計算（`D-33`）、図レイアウト計算（`D-34`）、ノードドラッグ。 | `D-33`, `U-17`, `U-25` | WebGL/Canvas2D 加速置換時 |
 | **U-15** | `HumanFirstEntityTitle` | 全画面のエンティティ見出しを「タイトル最優先・種別・極小控えめ ID」かつルート `min-w-0 max-w-full overflow-hidden`・`[overflow-wrap:anywhere]`＋`title` ツールチップで右側文字はみ出し物理ゼロ描画する。 | 仮名マスク変換（上位コンテナ/`D-19`）、遷移制御。 | `U-27` | 種別アイコン併用拡張時 |
 | **U-16** | `UnifiedTemporalExpressionPicker` | 全 9 種統一日時表現（全 10 種・日時×記録混在端点）入力ピッカーを基礎部品（`U-17`/`U-21`）で純粋描画する。 | 永続化・時系列エッジ双方向同期（`O-07`）。 | `00-common-contracts`, `D-14`, `D-33`, `U-17`, `U-21` | 和暦直接入力補助追加時 |
+| **U-28** | `StandaloneTopBar` | 未解錠・独立 4 画面（`LandingPage` / `HelpPage` / `VaultGateScreen` / `ShareGuestViewer`）共通のレスポンシブ 1 行トップバーを基礎部品（`U-17` / `U-18`）と `D-30` 正本カタログのみで必須 Props 描画し、ライト/ダーク切替・3 段階文字サイズ・`375×812` 横溢れ 0px・44px タップ領域・`<= 15%` 固定高を全 4 画面へ一括保証する。 | ストア購読、ローカル保存（`B-17`）、`document.documentElement` 書換、独立/組み込み表示切替判定、解錠後シェルナビ。 | `D-30`, `D-33`, `U-17`, `U-18` | 未解錠ヘッダー共通ユーティリティ拡張時 |
 
 ### 4.6 UI 基礎部品サブ層（`pure-logic-boundary` / UI Primitives Foundation：11部品・v2.5 新設・`REQ-181`）
 
@@ -303,6 +305,13 @@
 | **新規 `U-xx` 抽出（11 部品）** | 基礎ボタン/メニュー/タブ/コマンドバー/フォーム/モーダル・ドロワー/メッセージドック/シートタブバー/ヘルプ＆空状態/カード＆一覧行枠/バッジ＆SVG クリップテキスト | `U-17〜U-27`（`src/components/primitives/*`）へ独立抽出。全画面で共通利用し、機械検証 `[UI/FOUNDATION-ONLY]` の単一正本とする。 |
 | **既存 `U-xx` 拡張（8 部品）** | `U-04`, `U-06`, `U-07`, `U-08`, `U-09`, `U-11`, `U-14`, `U-15`（＋v2.5 第 1 弾基礎部品移行対象 `U-01〜U-03`, `U-05`, `U-12`, `U-13`, `U-16`；※`U-10` は v2.6 移行台帳） | 既存純粋 UI 部品の責務境界を維持しつつ、`activeSheetKind`/`onNotifyMessage`/`nodeScopeMode` 等の必須 Props 化・基礎部品 `U-17〜U-27` 統一・SVG/HTML 横はみ出しゼロ化へ拡張。 |
 | **薄いコンテナ留置（要理由）** | `App.tsx`（トップ遷移・ページタブ開閉調停）、`AppShell.tsx`（3 層空間シェル・サイドバー幅同期・シート/ページタブ切替・`UiGlobalMessageDock`/`UiSheetTabBar`・確認/検索/一時カバー/クイック登録モーダル配線）、`NodeGraphView.tsx`（12 種シートディスパッチ・`relation-map` 独立ボード/座標＆ノードドラッグ・`D-33` 起動配置解決）、`TimelinePersonOrgView.tsx`（`timeline-deadlines` 期限シート／専門ページタブ配線）、`AiConsultantPanel.tsx`（`O-04` ストリーム/ストア購読＋`UiDrawerPanel` 配線）、`BacklinkInspectorPanel.tsx`（逆引き一覧・`UiSurfaceCard`/`U-15` 配線）、`ModelessWindowContext.tsx` / `ModelessWindowFrame.tsx` / `ModelessWindowHost.tsx` / `ModelessWindowForms.tsx`（窓状態配列・`originSheetId` 解決・中間レイヤー Portal 振分け・全編集フォーム/作業台結線） | いずれも Store / Context / ポインタ・キーボード・ResizeObserver の外部コンテキスト調停が必須であるため薄いコンテナ（`orchestrator` 層）へ留置し、すべての描画プリミティブは `U-17〜U-27`・複合描画は `U-01〜U-16` へ完全委譲する。 |
+
+#### Phase 1 冒頭実施：`Phase 0C` 全 UI 変更の純粋部品（`U-xx`）3 区分仕分け台帳（`CHANGE-v2.6`）
+| 仕分け区分 | 対象 UI 要素 / 画面 | 割当先・理由 |
+| :--- | :--- | :--- |
+| **新規 `U-xx` 抽出（1 部品）** | 未解錠独立 4 画面（`LandingPage` / `HelpPage` / `VaultGateScreen` / `ShareGuestViewer`）共通のレスポンシブ 1 行トップバー（ブランド表示＋ライト/ダーク 1 クリック切替＋3 段階文字サイズポップオーバー＋副ナビ/主 CTA） | **`U-28`（`StandaloneTopBar`：`src/components/pure/StandaloneTopBar.tsx`）** へ独立抽出。`U-17`（`UiButton`/`UiIconButton`）＋`U-18`（`UiPopoverPanel`）＋`D-30` `DISPLAY_FONT_SIZE_CATALOG` のみで構成し、全 13 Props を必須（非オプショナル）とすることで 4 画面の配線漏れ・`375×812` 横溢れ・44px タップ違反を一括封殺する。 |
+| **既存 `U-xx` 拡張（0 部品）** | `U-17`（`UiButton`/`UiIconButton`）、`U-18`（`UiPopoverPanel`） | 既存契約で `44×44px`・`layer="foreground"`・Esc/外側クリック閉じを完全充足するため変更不要。`U-28` から直接利用する。 |
+| **薄いコンテナ留置（5 画面・要理由）** | `App.tsx`（ルート状態と `updateGlobalSettings` 結線・4 画面へ必須 Props 配線）、`LandingPage.tsx` / `HelpPage.tsx` / `VaultGateScreen.tsx` / `ShareGuestViewer.tsx`（各画面固有本文とストア/遷移調停、独立表示時のみ `U-28` 描画） | いずれもストア購読・ルーティング・ファイル/復号・画面固有本文の調停コンテナ（`orchestrator` 層）であるため留置し、重複していた独立 `<header>` 描画を全面的に `U-28` へ委譲する。 |
 
 ---
 
@@ -352,16 +361,16 @@
 | 欠落していた責務（RAM横断検索、限定共有ポリシー、金庫設定検証、SSRF検証、ブラウザOCR/PW-PDF検査、生存調停層） | `D-06`, `D-29`, `D-30`, `D-31`, `B-09`, `A-01`, `A-02` として正式部品化 |
 | 旧 `O-01`（単一 Store）および Phase 1 時点の過密 `O-02`・`O-04`（各 22 協調部品） | 7つの凝集オーケストレータ（`O-01〜O-07`）へ分割し全 E2E 入口を完備 |
 
-### 責務レビュー表 ＆ クイックチェック判定（規範 §11・§15・v2.5 Phase 3 同期済）
+### 責務レビュー表 ＆ クイックチェック判定（規範 §11・§15・v2.6 Phase 1 起草済）
 
 | 監査項目 | 判定 | 根拠 |
 | :--- | :---: | :--- |
-| 全89部品の責務を一文で説明できるか | **Yes** | §4 カタログおよび全89個別IF定義書で 1 文責務を明記 |
-| 責務はドメイン上または技術境界上の明確な意味を持つか | **Yes** | 1 概念／1 外部規格／1 外部プロトコル／1 基礎 UI カテゴリ単位へ分離済 |
-| 責務は契約・境界条件・エラー型を含め欠落なく定義したか（YAGNI否定） | **Yes** | `docs/SPECIFICATION.md`（`REQ-001〜180`）＋`CHANGE-v2.5`（`REQ-181〜188`）および `docs/DATA_FORMAT_SPEC.md` 全機能・全不変条件を 100% 網羅（§7 参照） |
-| 外部コンテキスト判断が下位部品へ混入していないか | **Yes** | §2 二分法で全外部判断を `O-01〜O-07` および薄い UI コンテナへ隔離し、`D-01〜D-37` と `U-01〜U-27` を純粋保持 |
-| 内部不変条件が部品内部にカプセル化されているか | **Yes** | §4 各部品の内部不変条件列および判別共用体・必須 Props 契約で型レベル強制 |
-| 下位部品を単独で完全検証できるか | **Yes** | `D-01〜D-37` および `U-01〜U-27` は外部 I/O・Store/Adapter・暗黙時刻/乱数ゼロで単体テスト完結 |
+| 全91部品の責務を一文で説明できるか | **Yes** | §4 カタログおよび全91個別IF定義書で 1 文責務を明記 |
+| 責務はドメイン上または技術境界上の明確な意味を持つか | **Yes** | 1 概念／1 外部規格／1 外部プロトコル（`B-17` 同期 KV 境界含む）／1 UI 基礎・共通ヘッダー単位（`U-28`）へ分離済 |
+| 責務は契約・境界条件・エラー型を含め欠落なく定義したか（YAGNI否定） | **Yes** | `docs/SPECIFICATION.md`（`REQ-001〜188`）＋`CHANGE-v2.6`（`REQ-189〜193`）および `docs/DATA_FORMAT_SPEC.md` 全機能・全不変条件を 100% 網羅（§7 参照） |
+| 外部コンテキスト判断が下位部品へ混入していないか | **Yes** | §2 二分法で全外部判断を `O-01〜O-07` および薄い UI コンテナへ隔離し、`D-01〜D-37` と `U-01〜U-28` を純粋保持 |
+| 内部不変条件が部品内部にカプセル化されているか | **Yes** | §4 各部品の内部不変条件列および判別共用体・必須 Props 契約（`U-28` 全 13 項目必須含む）で型レベル強制 |
+| 下位部品を単独で完全検証できるか | **Yes** | `D-01〜D-37` および `U-01〜U-28` は外部 I/O・Store/Adapter・暗黙時刻/乱数ゼロ、`B-17` は `KeyValueStoragePort` 注入で単体テスト完結 |
 | 協調相手が必要最小限かつ交換可能か | **Yes** | 全部品に交換境界を明記し、層間一方向依存・UI→Adapter 直接依存ゼロ・基礎層→複合層逆流ゼロを厳守 |
 | オーケストレータに下位計算・プロトコル詳細が漏れていないか | **Yes** | `O-01〜O-07` は外部判断と部品呼出順序のみを担当 |
 
@@ -369,7 +378,7 @@
 
 ## 7. 承認済み `docs/SPECIFICATION.md` 要件トレーサビリティマトリクス
 
-| 要件領域（`docs/SPECIFICATION.md` / `docs/DATA_FORMAT_SPEC.md` / `security_spec.md` / `CHANGE-v2.5`） | 担当部品 ID |
+| 要件領域（`docs/SPECIFICATION.md` / `docs/DATA_FORMAT_SPEC.md` / `security_spec.md` / `CHANGE-v2.6`） | 担当部品 ID |
 | :--- | :--- |
 | 4運用モード（Mode A/B/C-1/C-2）・オーナー限定 2 重ロック・Dirty Dozen 防御 | `D-30`, `B-02〜B-06`, `O-01`, `O-03`, `firestore.rules` |
 | 超高強度 E2EE（Argon2id・3層鍵階層・24語・二重AEAD・AAD・Zeroize） | `D-01`, `D-03`, `D-30`, `B-01`, `O-01` |
@@ -388,18 +397,19 @@
 | マルチクラウドルーティング・競合解決・鍵ヘッダー自動同期・`.shokoban-vault` バイナリ暗号化コンテナ（SemVer `1.0.0`） | `D-26`, `D-27`, `D-28`, `B-02〜B-06`, `B-16`, `O-03` |
 | 常設進捗・確認モーダル・3段階文字サイズ・テーマ連動 Privacy Curtain・タイマー/自動ロック/Zeroize・ゴミ箱完全消去・エラー境界 | `D-05`, `D-07`, `D-20`, `D-30`, `B-01`, `O-01`, `O-02`, `O-05`, `A-01`, `U-22`, `U-23` |
 | Android / iOS / iPadOS / デスクトップ両対応 PWA 導入案内 | `D-32` |
-| **v2.5 共通基礎 UI 部品層（11 カテゴリ `U-17〜U-27`）＆ `[UI/FOUNDATION-ONLY]` 機械禁止（`REQ-181`, `REQ-188`）・厳密 3 層空間シェル（9 段階 z-index・外側縦スクロール廃止・最前面 `UiGlobalMessageDock`・`REQ-182`）・細分化 12 種マルチシート（案 2 関係マップ独立ボード/座標）＆完全クローズ可能 Web ページタブ（`REQ-183`, `REQ-184`）・誤画面モーダレス根治＆時系列粒度連動＆未配線ボタン一掃（`REQ-185`）・上部メニュー簡潔化（`REQ-186`）・HTML/SVG 長文はみ出し物理ゼロ（`REQ-187`）** | `D-33`, `D-34`, `D-37`, `U-01〜U-27` |
+| v2.5 共通基礎 UI 部品層（11 カテゴリ `U-17〜U-27`）＆ `[UI/FOUNDATION-ONLY]` 機械禁止（`REQ-181`, `REQ-188`）・厳密 3 層空間シェル（9 段階 z-index・外側縦スクロール廃止・最前面 `UiGlobalMessageDock`・`REQ-182`）・細分化 12 種マルチシート＆完全クローズ可能 Web ページタブ（`REQ-183`, `REQ-184`）・誤画面モーダレス根治＆時系列粒度連動（`REQ-185`）・上部メニュー簡潔化（`REQ-186`）・HTML/SVG 長文はみ出し物理ゼロ（`REQ-187`） | `D-33`, `D-34`, `D-37`, `U-01〜U-27` |
+| **v2.6 未解錠外観テーマ/3 段階文字サイズ即時反映＆非機密 2 項目ローカル永続・金庫整合（`REQ-189`）・未解錠独立 4 画面共通トップバー `U-28` による `375×812` 横溢れ 0px＆44px タップ保証（`REQ-190`）・画面/本番 PDF/テスト `BIZ UDPGothic` 3 者書体完全統一（`REQ-191`）・合成データ限定 28 シナリオ実ブラウザ視覚＆7 大品質ゲート＆公開 GitHub Pages ギャラリー（`REQ-192`）・README 画面ギャラリー導線（`REQ-193`）** | `D-30`, `B-10`, `B-17`, `O-05`, `U-17`, `U-18`, `U-28`, `A-01` |
 
 ---
 
 ## 8. 次工程（Phase 4A/4B/4C: テスト設計）へのハンドオフ指針
 
-1. **IF策定ループ確定対象 SSOT**: 全 89 個別 IF 定義書（`docs/interfaces/*.md`）・共通契約型（`docs/interfaces/00-common-contracts.md`）・[`docs/DATA_FORMAT_SPEC.md`](./DATA_FORMAT_SPEC.md)・[`docs/ARCHITECTURE_LAYERS.md`](./ARCHITECTURE_LAYERS.md)・[`docs/INTERFACE_SPEC.md`](./INTERFACE_SPEC.md)（Phase 3 同期）は Phase 2（最終 IF 監査）完了ゲート（全 11 項目）を通過して確定する。
+1. **IF策定ループ確定対象 SSOT**: 全 91 個別 IF 定義書（`docs/interfaces/*.md`）・共通契約型（`docs/interfaces/00-common-contracts.md`）・[`docs/DATA_FORMAT_SPEC.md`](./DATA_FORMAT_SPEC.md)・[`docs/ARCHITECTURE_LAYERS.md`](./ARCHITECTURE_LAYERS.md)・[`docs/INTERFACE_SPEC.md`](./INTERFACE_SPEC.md)（Phase 3 同期）は Phase 2（最終 IF 監査）完了ゲート（全 11 項目）を通過して確定する。
 2. **Phase 4（テスト設計）の推奨バッチ順序（依存の下位から上位へ）**:
-   - **Batch 1（基盤・暗号・安全・UI/PWA ポリシー・マルチシート）**: `D-01〜D-04`, `D-30`, `D-31`, `D-32`, `D-33`, `D-37`, `B-01`, `A-02`
+   - **Batch 1（基盤・暗号・安全・UI/PWA ポリシー・マルチシート）**: `D-01〜D-04`, `D-30`, `D-31`, `D-32`, `D-33`, `D-37`, `B-01`, `B-17`, `A-02`
    - **Batch 2（ID・証跡・文書・安全Markdown・チャット）**: `D-05〜D-11`, `D-36`, `B-09`, `B-13`
    - **Batch 3（金銭・時系列・監査・グラフ・多角投影・仮名）**: `D-12〜D-20`, `D-34`
    - **Batch 4（e-Gov・出力・AIツール・クラウド・バイナリコンテナ・共有）**: `D-21〜D-29`, `D-35`, `B-02〜B-08`, `B-10〜B-12`, `B-14`, `B-15`, `B-16`
    - **Batch 5（調停層・生存境界）**: `O-01〜O-07`, `A-01`
-   - **Batch 6（基礎 UI 部品＆純粋 UI 部品・v1.9〜v2.5）**: `U-17〜U-27`, `U-01〜U-16`
-3. **ファイル命名規約**: 1 責務部品につき 1 ファイル（例：`docs/interfaces/D37-workspace-sheet-engine.md`, `docs/interfaces/U17-ui-button.md`〜`docs/interfaces/U27-ui-badge-and-svg-text.md`）を維持する。
+   - **Batch 6（基礎 UI 部品＆純粋 UI 部品・v1.9〜v2.6）**: `U-17〜U-27`, `U-01〜U-16`, `U-28`
+3. **ファイル命名規約**: 1 責務部品につき 1 ファイル（例：`docs/interfaces/B17-browser-display-preference-store.md`, `docs/interfaces/U28-standalone-top-bar.md`）を維持する。

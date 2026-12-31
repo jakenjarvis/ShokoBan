@@ -1,5 +1,5 @@
 /**
- * IF契約 D-30: VaultConfigPolicy (Rev.5)
+ * IF契約 D-30: VaultConfigPolicy (Rev.6)
  * 参照IF定義書: docs/interfaces/D30-vault-config-policy.md
  * 所属抽象層: pure-logic-boundary (domain-config)
  */
@@ -8,6 +8,44 @@ import type { Result, ThemeMode } from '../common/contracts';
 export type FontSizePreset = 'small-14' | 'medium-16' | 'large-19';
 
 export type RootFontSizePx = 14 | 16 | 19;
+
+/**
+ * UI ストア・未解錠画面共通の 3 段階フォントサイズキー（REQ-189）。
+ * `src/domain/contracts.ts` の `FontSizeScale`（`'sm' | 'md' | 'lg'`）と構造的に完全一致する正規型。
+ */
+export type DisplayFontSizeKey = 'sm' | 'md' | 'lg';
+
+export interface DisplayFontSizeOptionDescriptor {
+  readonly key: DisplayFontSizeKey;
+  readonly preset: FontSizePreset;
+  readonly px: RootFontSizePx;
+  readonly label: string;
+  readonly shortLabel: string;
+}
+
+/** 3 段階文字サイズ正本カタログ（手書き <option>/ボタン直書き禁止・REQ-189） */
+export const DISPLAY_FONT_SIZE_CATALOG: readonly DisplayFontSizeOptionDescriptor[] = [
+  { key: 'sm', preset: 'small-14', px: 14, label: '小（14px）', shortLabel: '小 14px' },
+  { key: 'md', preset: 'medium-16', px: 16, label: '標準（16px）', shortLabel: '標準 16px' },
+  { key: 'lg', preset: 'large-19', px: 19, label: '大（19px）', shortLabel: '大 19px' },
+] as const;
+
+/** 非機密表示プリファレンス専用のローカル保存キー正本定数（ハードコーディング禁止・REQ-189） */
+export const DISPLAY_PREFERENCE_STORAGE_KEY = 'shokoban.display_prefs.v1' as const;
+
+/** 未解錠ローカル保持を許可する非機密 2 項目のみ（事案名・PII・鍵情報は厳格禁止・REQ-189） */
+export interface LocalDisplayPreferences {
+  readonly darkMode: boolean;
+  readonly fontSize: DisplayFontSizeKey;
+}
+
+export const DEFAULT_LOCAL_DISPLAY_PREFERENCES: LocalDisplayPreferences = {
+  darkMode: false,
+  fontSize: 'md',
+} as const;
+
+/** ローカル表示プリファレンス JSON の最大許容文字長（誤格納・肥大化防止） */
+export const LOCAL_DISPLAY_PREFERENCES_MAX_JSON_LENGTH = 1024 as const;
 
 export const ARGON2_MEMORY_KIB_BOUNDS = {
   min: 32768,
@@ -232,6 +270,15 @@ export interface VaultConfigPolicy {
   classifyArgon2Preset(params: Argon2Params): Result<Argon2PresetId>;
   validateAutoLockMinutes(minutes: number): Result<number>;
   validateFontSizePreset(preset: unknown): Result<ResolvedFontSizePreset>;
+  listDisplayFontSizeOptions(): readonly DisplayFontSizeOptionDescriptor[];
+  validateDisplayFontSizeKey(raw: unknown): Result<DisplayFontSizeKey>;
+  resolveDisplayFontSizePx(key: DisplayFontSizeKey): Result<RootFontSizePx>;
+  toFontSizePreset(key: DisplayFontSizeKey): Result<FontSizePreset>;
+  fromFontSizePreset(preset: FontSizePreset): Result<DisplayFontSizeKey>;
+  validateLocalDisplayPreferences(raw: unknown): Result<LocalDisplayPreferences>;
+  parseLocalDisplayPreferencesJson(rawJson: string): Result<LocalDisplayPreferences>;
+  serializeLocalDisplayPreferences(prefs: LocalDisplayPreferences): Result<string>;
+  resolveSafeLocalDisplayPreferences(rawJson: string | null | undefined): LocalDisplayPreferences;
   listAutoLockPresets(): readonly AutoLockPresetDescriptor[];
   listBackgroundLockPolicies(): readonly BackgroundLockPolicyDescriptor[];
   validateBackgroundLockPolicy(raw: unknown): Result<BackgroundLockPolicy>;

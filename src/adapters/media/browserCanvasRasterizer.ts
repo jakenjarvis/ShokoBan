@@ -4,6 +4,7 @@
  * 所属抽象層: pure-logic-boundary (adapters-media)
  */
 import type { PaperSizeSpec } from '../../domain/common/contracts';
+import { BIZ_UDP_GOTHIC_FONT_FAMILY } from '../export/courtPdfExportAdapter.contract';
 import type {
   ImageStitcherPort,
   PageRasterizerPort,
@@ -112,7 +113,7 @@ async function renderSingleSliceToPng(params: {
 
   if (params.exhibitStampLabel) {
     ctx.fillStyle = '#B91C1C';
-    ctx.font = `bold ${Math.round(30 * scaleFactor)}px "Noto Sans JP", sans-serif`;
+    ctx.font = `bold ${Math.round(30 * scaleFactor)}px "${BIZ_UDP_GOTHIC_FONT_FAMILY}", sans-serif`;
     ctx.fillText(
       params.exhibitStampLabel,
       Math.round(widthPx - 300 * scaleFactor),
@@ -211,7 +212,7 @@ async function renderSingleSliceToPng(params: {
     const ay = padY + ((annotation.y - bandStartNorm) / bandSpanNorm) * drawH;
     const color = annotation.colorHex ?? '#B91C1C';
     const fontSize = Math.max(14, Math.round(20 * scaleFactor));
-    ctx.font = `bold ${fontSize}px "Noto Sans JP", sans-serif`;
+    ctx.font = `bold ${fontSize}px "${BIZ_UDP_GOTHIC_FONT_FAMILY}", sans-serif`;
     const metrics = ctx.measureText(annotation.text);
     const boxPad = Math.round(6 * scaleFactor);
     ctx.fillStyle = '#FFFFFF';
@@ -373,7 +374,7 @@ async function renderTextSheetSinglePage(input: {
   ctx.fillRect(0, 0, widthPx, heightPx);
 
   ctx.fillStyle = '#1E3A5F';
-  ctx.font = `bold ${Math.round(30 * scaleFactor)}px "Noto Sans JP", sans-serif`;
+  ctx.font = `bold ${Math.round(30 * scaleFactor)}px "${BIZ_UDP_GOTHIC_FONT_FAMILY}", sans-serif`;
   ctx.fillText(
     input.heading.slice(0, 64),
     Math.round(72 * scaleFactor),
@@ -383,7 +384,7 @@ async function renderTextSheetSinglePage(input: {
   let bodyStartY = Math.round(148 * scaleFactor);
   if (input.subHeading) {
     ctx.fillStyle = '#475569';
-    ctx.font = `${Math.round(18 * scaleFactor)}px "Noto Sans JP", sans-serif`;
+    ctx.font = `${Math.round(18 * scaleFactor)}px "${BIZ_UDP_GOTHIC_FONT_FAMILY}", sans-serif`;
     ctx.fillText(
       input.subHeading.slice(0, 96),
       Math.round(72 * scaleFactor),
@@ -409,7 +410,7 @@ async function renderTextSheetSinglePage(input: {
     12,
     Math.min(Math.round(19 * scaleFactor), Math.round(lineStep * 0.72)),
   );
-  ctx.font = `${fontSize}px "Noto Sans JP", monospace`;
+  ctx.font = `${fontSize}px "${BIZ_UDP_GOTHIC_FONT_FAMILY}", monospace`;
 
   let cursorY = bodyStartY;
   for (const line of input.lines) {
@@ -419,7 +420,7 @@ async function renderTextSheetSinglePage(input: {
 
   if (input.pageFooter) {
     ctx.fillStyle = '#64748B';
-    ctx.font = `${Math.round(16 * scaleFactor)}px "Noto Sans JP", sans-serif`;
+    ctx.font = `${Math.round(16 * scaleFactor)}px "${BIZ_UDP_GOTHIC_FONT_FAMILY}", sans-serif`;
     ctx.fillText(
       input.pageFooter,
       Math.round(widthPx / 2 - 48 * scaleFactor),
@@ -566,7 +567,7 @@ export const browserImageStitcherPort: ImageStitcherPort = {
         Math.round(64 * scaleFactor),
       );
       compCtx.fillStyle = '#92400E';
-      compCtx.font = `bold ${Math.round(18 * scaleFactor)}px "Noto Sans JP", sans-serif`;
+      compCtx.font = `bold ${Math.round(18 * scaleFactor)}px "${BIZ_UDP_GOTHIC_FONT_FAMILY}", sans-serif`;
       compCtx.fillText(
         input.warningHeaderText.slice(0, 72),
         padX + Math.round(16 * scaleFactor),
@@ -640,7 +641,7 @@ export const browserImageStitcherPort: ImageStitcherPort = {
 
         if (input.exhibitStampLabel) {
           pageCtx.fillStyle = '#B91C1C';
-          pageCtx.font = `bold ${Math.round(28 * scaleFactor)}px "Noto Sans JP", sans-serif`;
+          pageCtx.font = `bold ${Math.round(28 * scaleFactor)}px "${BIZ_UDP_GOTHIC_FONT_FAMILY}", sans-serif`;
           const stampText =
             totalPages > 1
               ? `${input.exhibitStampLabel} (${pageIdx + 1}/${totalPages})`
