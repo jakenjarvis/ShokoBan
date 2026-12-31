@@ -26,15 +26,16 @@
 0. **ステージ 0 の必須停止ゲート（全モード共通）**:
    - **停止ゲート⓪-A（Phase 0A ヒアリング完了 → Phase 0B 開始前）**: 要求・不具合を `docs/changes/<id>.md` ヒアリング節へ整理したら本ファイルを `status: awaiting_hearing_confirmation` へ更新し、**必ず一旦停止してユーザーと認識合わせ**を行う。Helium で開始した場合は「`Phase 0B` から Neon へ切替（`hybrid` 移行・推奨）／このまま軽量単体（`standalone`）継続」を案内する。
    - **必須承認ゲート⓪-B（Phase 0B CHANGE 仕様策定完了 → Phase 0C 開始前）**: `docs/SPECIFICATION.md`・`docs/UX_UI_SPEC.md` は直接編集せず `docs/changes/<id>.md` に変更差分・AC を確定したうえで、本ファイルを `status: awaiting_phase0_approval` へ更新し、**必ず一旦停止してユーザーの明示承認を得てから `Phase 0C` へ進む**（無断着工禁止。仕様変更のない純粋な内部修正のみ例外）。
-   - **必須承認ゲート⓪-C（Phase 0C UX/UI 設計仕様策定完了 → Phase 1 開始前）**: `docs/UX_UI_SPEC.md` は直接編集せず、UX ジャーニー・UI 影響全数インベントリ（対象/非対象＋理由）・導線対称性・状態マトリクス・`U-xx` 抽出候補を `docs/changes/<id>.md`（または `<id>-ux-ui.md`）へ確定し、本ファイルを `status: awaiting_ux_ui_approval` へ更新して **必ず一旦停止し、ユーザーの明示承認を得てから `Phase 1` へ進む**（※UI/UX 影響がゼロの純粋バックエンド変更のみ根拠明記で省略可）。
+   - **必須承認ゲート⓪-C（Phase 0C UX/UI 設計仕様策定完了 → Phase 1 開始前）**: `docs/UX_UI_SPEC.md` は直接編集せず、UX ジャーニー・UI 影響全数インベントリ（対象/非対象＋理由）・導線対称性・状態マトリクス・`U-xx` 抽出候補・**実ブラウザ撮影対象リスト（合成データ限定）** を `docs/changes/<id>.md`（または `<id>-ux-ui.md`）へ確定し、本ファイルを `status: awaiting_ux_ui_approval` へ更新して **必ず一旦停止し、ユーザーの明示承認を得てから `Phase 1` へ進む**（※UI/UX 影響がゼロの純粋バックエンド変更のみ根拠明記で省略可）。
 1. **新規タスク着手時（`status: idle`）の自動モード判定**:
    - 現在モデルが上位モデル（**Neon / Carbon**）→ `orchestration_mode: hybrid`、`lead_model: <現在モデル>` を設定して開始。
-   - 現在モデルが軽量モデル（**Helium** 等、Neon/Carbon 以外）→ `Phase 0A（ヒアリング）` を実施し、停止ゲート⓪-A 後に **Neon / Carbon へ切り替えて `Phase 0B` を再開した場合は `orchestration_mode: hybrid`・`lead_model: <切替後の上位モデル>` へ移行**する。軽量モデルのまま `Phase 0B` を続行した場合は `orchestration_mode: standalone`、`lead_model: <現在モデル>` を確定し、モデル切替のための停止を行わず `Phase 0B〜11` を単体完走する（※停止ゲート⓪-A / ⓪-B / ⓪-C は全モード共通必須）。
-2. **ハイブリッド停止ポイント（`orchestration_mode: hybrid` 時）**:
-   - **停止①（Phase 4C UX/UI 検証テスト＆チェックリスト設計完了 → Phase 5 開始前・必須）**: 本ファイルを `status: awaiting_model_switch` に更新し、作業難易度・リスク・5 大破綻パターンと変更規模（5 ファイル以上・約 300 行以上の標準実装は `Helium` 推奨／小規模修正や暗号・`firestore.rules`・高難度横断改修は `Neon` 継続推奨）を明示して必ず一旦停止する。
-   - **任意停止（Phase 6 Green 完了 → Phase 7 White-Box Falsification 開始前・高リスク案件時）**: `Phase 6` を軽量モデルが実装し、高リスク領域（暗号・認証・`firestore.rules`・大規模 UI 配線・複雑な状態遷移）に該当する場合は、実装者（Helium）と攻撃者（Neon）を分離するため `lead_model` 切替を推奨停止できる。
-   - **任意停止（Phase 2 Fail → Phase 3 開始前）**: Phase 3 が大量の定型文書同期のみである場合は任意で切替提案可（Helium 実施後は `Phase 2 再監査` 前に `lead_model` 復帰のため一旦停止する）。
-   - **停止②（Phase 9 自動検証完了 → Phase 10 検収前・必須）**: 現在モデルが `lead_model`（Neon/Carbon）でない場合、本ファイルを `status: awaiting_model_switch` に更新し、`lead_model` への切り替えを案内して必ず一旦停止する（※すでに `lead_model` で実行中なら停止せず独立した `Phase 10` へ進む）。
+   - 現在モデルが軽量モデル（**Helium** 等、Neon/Carbon 以外）→ `Phase 0A（ヒアリング）` を実施し、停止ゲート⓪-A 後に **Neon / Carbon へ切り替えて `Phase 0B` を再開した場合は `orchestration_mode: hybrid`・`lead_model: <切替後の上位モデル>` へ移行**する。軽量モデルのまま `Phase 0B` を続行した場合は `orchestration_mode: standalone`、`lead_model: <現在モデル>` を確定し、モデル切替のための停止を行わず `Phase 0B〜11` を単体完走する（※停止ゲート⓪-A / ⓪-B / ⓪-C および UI/UX 変更時の②-V は全モード共通必須）。
+2. **ハイブリッド停止ポイント ＆ 実画面検証待機ゲート**:
+   - **停止①（Phase 4C UX/UI 検証テスト＆チェックリスト設計完了 → Phase 5 開始前・`hybrid` 時必須）**: 本ファイルを `status: awaiting_model_switch` に更新し、作業難易度・リスク・5 大破綻パターンと変更規模（5 ファイル以上・約 300 行以上の標準実装は `Helium` 推奨／小規模修正や暗号・`firestore.rules`・高難度横断改修は `Neon` 継続推奨）を明示して必ず一旦停止する。
+   - **任意停止（Phase 6 Green 完了 → Phase 7 White-Box Falsification 開始前・`hybrid` 高リスク案件時）**: `Phase 6` を軽量モデルが実装し、高リスク領域（暗号・認証・`firestore.rules`・大規模 UI 配線・複雑な状態遷移）に該当する場合は、実装者（Helium）と攻撃者（Neon）を分離するため `lead_model` 切替を推奨停止できる。
+   - **任意停止（Phase 2 Fail → Phase 3 開始前・`hybrid` 時）**: Phase 3 が大量の定型文書同期のみである場合は任意で切替提案可（Helium 実施後は `Phase 2 再監査` 前に `lead_model` 復帰のため一旦停止する）。
+   - **停止②-V（Phase 9 ローカル自動検証完了 → GitHub Push ＆ Visual Verify 待機・UI/UX 変更時は全モード必須）**: AI Studio 作業コンテナからは実ブラウザ撮影および `git push` ができないため、UI/UX 変更を含むタスクではローカル 4 ゲート通過時点で本ファイルを `status: awaiting_visual_ci`（`next_phase: Phase 10`）へ更新して **必ず一旦停止し、ユーザーに AI Studio の GitHub 連携から Push を依頼する**（コミットメッセージ提示は不要）。`ShokoBan Visual Verify (Pages)` 完了通知後、AI は `https://jakenjarvis.github.io/ShokoBan/latest/manifest.json` と対象 PNG を直接取得して `Phase 10` へ進む（※UI/UX 影響ゼロの純粋バックエンド変更のみ省略可。`hybrid` かつ軽量実行中なら停止②-V と停止②の `lead_model` 切替案内を同時提示してよい）。
+   - **停止②（Phase 9 自動検証完了 → Phase 10 検収前・`hybrid` かつ軽量モデル実行中のみ必須）**: 現在モデルが `lead_model`（Neon/Carbon）でない場合、本ファイルを `status: awaiting_model_switch` に更新し、`lead_model` への切り替えを案内して必ず一旦停止する（※すでに `lead_model` で実行中かつ停止②-V 完了済みなら停止せず独立した `Phase 10` へ進む）。
    - **停止③（Phase 10 検収 NG または軽量モデル実行中の上流差戻時・必須）**: 問題種別ごとの手戻りルール（`TDD_AND_INTERFACE_DESIGN.md §2.2`）に従い、差戻先フェーズ・NG 指摘・推奨モデルと理由を本ファイルへ記録し、モデル切替タイミングとして必ず一旦停止する。
 3. **誤モデル防護（Compaction 復帰時）**:
    - `orchestration_mode: hybrid` かつ `next_phase` が `Phase 10（検収）`・`Phase 11（原本仕様書統合）`・`Phase 2（再監査）` の状態で現在モデルが `lead_model` でない場合は、実行へ進まず `lead_model` への切り替えを案内して停止する。

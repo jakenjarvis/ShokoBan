@@ -111,7 +111,7 @@ AIの学習データの大部分は短期的な記述効率（「速く・短く
 2. **CSS `@layer` 厳守（Tailwind v4 無層上書き禁止）**: `src/index.css` へ追加するカスタムユーティリティ・コンポーネントスタイルは必ず `@layer utilities` または `@layer components` 内に記述し、無層（unlayered）クラス定義でレイアウト余白や配置ユーティリティを上書きしてはならない。
 3. **外部 API・LLM 境界の複数形式耐性**: OpenAI 互換 API・e-Gov API・クラウド API 等の外部境界では単一の楽観的応答形式を仮定せず、仕様上の代替表現（例：`content` 文字列／マルチパート配列／`null`、`reasoning_content`、`finish_reason: 'length'` 等）を境界内で正規化し、ツール反復上限到達時の安全な最終応答フォールバックを必ず定義する。
 4. **UI 責務分割（巨大モノリス画面の防止 ＆ 共通 `U-xx` 抽出義務）**: 新設・大幅改修する UI 画面は 1 ファイルへ全機能・全フォーム・全計算を詰め込まず、薄い UI コンテナ（調停）と意味的最小責務の純粋 UI 部品（`U-xx`・個別 IF 契約付）へ分割する。複数画面・複数導線で共通出現する UI パーツや独自の状態・検証・複雑描画を持つパーツをコンテナへ重複直書きすることを禁止し、`Phase 1` の `U-xx` 抽出・判定ステップで必ず共通部品へ切り出す。UI コンポーネントから `src/adapters/*` を直接インポートしてはならない。
-5. **共通基礎 UI コンポーネント強制原則（`[UI/FOUNDATION-ONLY]`・機械検証）**: `src/components/primitives/`（`U-17〜U-27` 基礎 UI コンポーネント 11 カテゴリ）以外のすべての UI ファイルおよび `src/App.tsx` において、生 `<button>`・生 `<input>`（`<input type="file" className="hidden" ...>` の隠しファイルピッカーのみ明示例外）・生 `<select>`・生 `<textarea>`・手書き `role="dialog"`・手書き `role="tablist"`・手書き `top-full` ドロップダウンの直書きを禁止する。本規約は `scripts/check-architecture.mjs` により CI で機械強制し、第 2 弾移行予定の明示台帳（`UI_FOUNDATION_STAGE1_ALLOWLIST`）以外の違反を 1 件も許容しない。
+5. **共通基礎 UI コンポーネント強制原則（`[UI/FOUNDATION-ONLY]`・機械検証 ＆ Allowlist ラチェット原則）**: `src/components/primitives/`（`U-17〜U-27` 基礎 UI コンポーネント 11 カテゴリ）以外のすべての UI ファイルおよび `src/App.tsx` において、生 `<button>`・生 `<input>`（`<input type="file" className="hidden" ...>` の隠しファイルピッカーのみ明示例外）・生 `<select>`・生 `<textarea>`・手書き `role="dialog"`・手書き `role="tablist"`・手書き `top-full` ドロップダウンの直書きを禁止する。本規約は `scripts/check-architecture.mjs` により CI で機械強制し、第 2 弾移行予定の明示台帳（`UI_FOUNDATION_STAGE1_ALLOWLIST`）以外の違反を 1 件も許容しない。**`UI_FOUNDATION_STAGE1_ALLOWLIST` への新規追加は原則禁止（削減方向のみのラチェット方式）**とし、Allowlist 内ファイルを改修する際は該当変更箇所から順次 `primitives/` へ移行して台帳件数を削減する。
 
 ---
 
@@ -148,8 +148,9 @@ AIの学習データの大部分は短期的な記述効率（「速く・短く
 - テスト・型チェック・Lint・セキュリティルールを通過させる目的で、検証基準そのものを弱める行為（無根拠な `biome-ignore` / `eslint-disable` / `@ts-ignore` / `as any` の乱用、アサーション緩和、セキュリティルールの弱化）を禁止する。
 - 検出された違反はルール枠内で正攻法により修正する。技術的制約により他に解決手段が存在しない例外のみ、(1) 理由、(2) 代替案と棄却理由、(3) 最小限の適用範囲、(4) 人間の明示的承認を記録する。
 
-### 5.2 契約ベース・UX/UI 実結線 ＆ 敵対的破壊の多層テスト検証
-- 機械的な「行カバレッジ100%達成」自体は目的とせず、確定正本（SSOT）に基づく **仕様確証（Phase 4A: Confirmation）**・**契約破壊（Phase 4B: Black-Box Falsification）**・**UX/UI 検証テスト＆チェックリスト（Phase 4C：純粋 UI 単体＋全対象親コンテナ実結線＋UX ジャーニー貫通＋機械スキャン消込み）** に加え、Green 実装コードを直接精読して実装固有の死角や親コンテナ結線漏れを突く **実装敵対破壊（Phase 7: White-Box Falsification、Read White-Box / Assert Black-Box 厳守）** の多層で、公開契約・全エラー種別・境界値・非同期競合・UI 全画面整合・不変条件・セキュリティ攻撃ペイロードを確実に検証する。
+### 5.2 契約ベース・UX/UI 実結線・実ブラウザ視覚検証 ＆ 敵対的破壊の多層テスト検証
+- 機械的な「行カバレッジ100%達成」自体は目的とせず、確定正本（SSOT）に基づく **仕様確証（Phase 4A: Confirmation）**・**契約破壊（Phase 4B: Black-Box Falsification）**・**UX/UI 検証テスト＆チェックリスト（Phase 4C：純粋 UI 単体＋全対象親コンテナ実結線＋UX ジャーニー貫通＋機械スキャン消込み＋Playwright 実ブラウザ視覚＆DOM 実測検証）** に加え、Green 実装コードを直接精読して実装固有の死角や親コンテナ結線漏れを突く **実装敵対破壊（Phase 7: White-Box Falsification、Read White-Box / Assert Black-Box 厳守）** の多層で、公開契約・全エラー種別・境界値・非同期競合・UI 全画面整合・実画面描画品質・不変条件・セキュリティ攻撃ペイロードを確実に検証する。
+- **実ブラウザ視覚検証の必須化（UI/UX 変更時）**: Vitest 等の DOM 文字列検査だけでは横はみ出し・要素の重なり・実クリック動作不能・明暗テーマ断絶を検知できないため、UI/UX 変更時は GitHub Actions 上の Playwright（`e2e/**/*.e2e.ts`、合成データ限定）で PC（`1280×800`）・スマホ（`375×812`）× ライト/ダークの実画面を自動撮影・DOM 実測し、GitHub Pages（`latest/manifest.json` ＆ PNG、画像のリポジトリコミット禁止）経由で AI が実画像を直接目視確認したうえで `Phase 10` 検収合否を判定する。
 - テストコード自体も Google TypeScript Style Guide に準拠し、AAA パターン・1 テスト 1 責務・テスト間独立を守る。
 
 ---

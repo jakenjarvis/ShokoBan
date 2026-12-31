@@ -30,11 +30,11 @@
      │   ユーザーの明示承認を得てから Phase 0C へ進む（※無断着工禁止。純粋内部修正で仕様変更なし時のみ例外）
      ▼
   Phase 0C: UX/UI設計仕様策定（docs/UX_UI_SPEC.md は読取専用とし、docs/changes/<id>-ux-ui.md［または CHANGE 内 UX/UI 仕様節］へ
-            UX フロー・全画面 UI 影響インベントリ［対象/対象外＋理由］・導線対称性・状態マトリクス・共通純粋 UI 部品候補を確定）
+            UX フロー・全画面 UI 影響インベントリ［対象/対象外＋理由］・導線対称性・状態マトリクス・共通純粋 UI 部品候補・実ブラウザ撮影対象リスト［合成データ限定］を確定）
      │      ※UI/UX に一切影響しない純粋バックエンド・暗号・内部改修のみ「UI/UX 影響なし」を明記して簡潔通過可
      │
      ├─【必須承認ゲート⓪-C（全モード共通・UI/UX 変更時必須）】
-     │   docs/WORKFLOW_STATE.md を awaiting_ux_ui_approval へ更新し、UX/UI 仕様・全画面インベントリ・純粋部品候補を提示して一旦停止。
+     │   docs/WORKFLOW_STATE.md を awaiting_ux_ui_approval へ更新し、UX/UI 仕様・全画面インベントリ・純粋部品候補・撮影対象リストを提示して一旦停止。
      │   ユーザーの明示承認を得てから Phase 1 へ進む（※無断着工禁止）
      ▼
 【ステージ I：SDD / IF策定ループ（入力 SSOT = docs/SPECIFICATION.md ＋ docs/UX_UI_SPEC.md ＋ 承認済 CHANGE / UX-UI 差分仕様）】
@@ -59,13 +59,13 @@
   Phase 4B: Black-Box Falsificationテスト設計（機能・IF 仕様反証：実装を見ず 11 項目エッジケース・攻撃・Mutation 観点 ※コード禁止）
      │
      ▼
-  Phase 4C: UX/UI検証テスト＆チェックリスト設計（Phase 0C 仕様を正本に ①自動テスト設計［U-xx単体＋全対象親コンテナ実結線＋UXジャーニー＋機械スキャン］と
-            ②UX/UI検収チェックリスト［全画面インベントリ1対1消込み行＋状態マトリクス］を生成 ※コード禁止・UI/UX影響なし時は該当なし確認）
+  Phase 4C: UX/UI検証テスト＆チェックリスト設計（Phase 0C 仕様を正本に ①自動テスト設計［層1: U-xx単体 / 層2: 全対象親コンテナ実結線 / 層3: UXジャーニー / 層4: 機械スキャン / 層5: Playwright 実ブラウザ視覚＆DOM実測］と
+            ②UX/UI検収チェックリスト［全画面インベントリ1対1消込み行＋状態マトリクス＋実画面URL・DOM実測・AI目視確認欄］を生成 ※コード禁止・UI/UX影響なし時は該当なし確認）
      │
      ├─【ハイブリッド停止①（orchestration_mode: hybrid 時必須）】
      │   docs/WORKFLOW_STATE.md を awaiting_model_switch へ更新し、Phase 5〜9 の推奨モデルと理由を提示して一旦停止
      ▼
-  Phase 5: Red（4A＋4B＋4C 自動テスト項目を統合したテストコード *.test.ts(x) 生成 ＆ 失敗観測 ※実装コード編集禁止）
+  Phase 5: Red（4A＋4B＋4C 自動テスト項目を統合したテストコード *.test.ts(x) ＆ e2e/**/*.e2e.ts 生成・失敗観測 ※実装コード編集禁止）
      │
      ▼
   Phase 6: Green（IF契約＆UX/UI仕様の完全実装・Red全通過・横断UI要件時の全 UI ファイル機械スキャン全数消込み ※テスト改変・YAGNI省略禁止）
@@ -82,11 +82,14 @@
      ▼
   Phase 9: 自動検証（format / tsc / lint / rules / arch / test / build の機械的品質ゲート全通過 ※読取専用）
      │
+     ├─【停止ゲート②-V（全モード共通・UI/UX 変更時必須：実ブラウザ視覚検証 Push ＆ CI 完了待機）】
+     │   docs/WORKFLOW_STATE.md を awaiting_visual_ci へ更新し、ユーザーの手動 Push（コミットメッセージ提示不要）を依頼して一旦停止。
+     │   CI（ShokoBan Visual Verify (Pages)）完了後、GitHub Pages の latest/manifest.json ＆ PNG を取得して次へ進む
      ├─【ハイブリッド停止②（hybrid かつ軽量モデル実行中のみ必須）】
      │   docs/WORKFLOW_STATE.md を awaiting_model_switch へ更新し、Phase 10 検収のため lead_model 切替を案内して一旦停止
      ▼
 【ステージ III：最終検収 ＆ 原本仕様書統合】
-  Phase 10: 検収（上位モデルによる最終審査：原本＋CHANGE＋UX/UI 一致・Phase 4C UIインベントリ1対1消込み表全行検証・非デグレ・セキュリティ ※完全読取専用）
+  Phase 10: 検収（上位モデルによる最終審査：原本＋CHANGE＋UX/UI 一致・Phase 4C UIインベントリ1対1消込み表全行検証・実ブラウザ視覚検収［GitHub Pages PNG AI目視＋DOM実測］・非デグレ・セキュリティ ※完全読取専用）
      ├─ [NG / 差戻あり] ──▶ §2.2 問題種別ごとの手戻り表に従い差戻先と推奨モデルを WORKFLOW_STATE.md へ記録し停止③
      └─ [Pass / 全合格] ──▶ Phase 11（原本仕様書統合・アーカイブ）へ
      ▼
@@ -146,15 +149,16 @@
 `Phase 0B` で承認された機能差分仕様を前提に、**UX（利用者の操作体験・情報階層・回復導線）** と **UI（リポジトリ内全画面・全モーダレス窓・全クイックフォーム・全ドロワーの具体仕様）** を独立した正本差分として確定するフェーズである。
 
 - **役割**: UX/UI 設計アーキテクト（UX/UI Spec Author）
-- **目的**: 原本 [`docs/UX_UI_SPEC.md`](../UX_UI_SPEC.md) は直接改変せず、`docs/changes/<change-id>-ux-ui.md`（または稼働中 `CHANGE.md` 内の独立 UX/UI 設計仕様セクション）へ以下 5 項目を厳密定義する：
+- **目的**: 原本 [`docs/UX_UI_SPEC.md`](../UX_UI_SPEC.md) は直接改変せず、`docs/changes/<change-id>-ux-ui.md`（または稼働中 `CHANGE.md` 内の独立 UX/UI 設計仕様セクション）へ以下 6 項目を厳密定義する（既存画面の現行見た目を確認できる場合は、公開 GitHub Pages `https://jakenjarvis.github.io/ShokoBan/latest/manifest.json` の最新撮影結果も参照し、改修前の実画面状態を把握したうえで設計する）：
   1. **UX ジャーニー ＆ 情報優先順位**: ユーザーの入口 → 操作 → フィードバック → 結果反映 → 他画面/別視点での見え方、主役/控えめ情報の階層（タイトル最優先・ID 控えめ等）、空/エラー/前提不足/仮名時の回復導線。
   2. **UI 影響全数インベントリ（UI Surface Matrix — 代表列挙禁止）**: [`docs/UX_UI_SPEC.md`](../UX_UI_SPEC.md) の全画面・全モーダレス作業台・全クイック登録フォーム・全ドロワー・全モーダルを漏れなく表に載せ、**1 件ごとに「対象（具体的な変更内容）／対象外（除外理由）」** を全数明記する。
   3. **導線対称性マトリクス**: 新規作成・完全編集・一覧/カード・関係マップ・時系列・サイドバー独立画面・モーダレス作業台・AI 相談の間で機能や表記の片手落ちがないことを定義する。
   4. **状態マトリクス**: 通常／空／大量件数／エラー／ライブ仮名／ライト＆ダーク／狭幅モバイル（44px）の各状態での見え方・活性/非活性条件を定義する。
   5. **純粋 UI 部品（`U-xx`）抽出候補リスト**: 2 箇所以上で共通出現する UI パーツ、または独自の状態・入力検証・複雑描画を持つ UI パーツを「`Phase 1` で `U-xx` 抽出・統一利用を検討すべき候補」として明示列挙する。
+  6. **実ブラウザ撮影対象リスト（合成データ限定）**: CI 上の Playwright 実ブラウザ検証（`e2e/**/*.e2e.ts` → GitHub Pages）で撮影・DOM 実測すべき画面・ビューポート（基本：`1280×800` デスクトップ / `375×812` モバイル × ライト / ダーク）・操作手順・成功/空/失敗時の期待表示を列挙する。公開 Pages に掲載されるため **実データ・個人情報（PII）・機密情報の混入を絶対禁止し、合成デモデータのみを使用する** ことを明記する。
 - **編集権限**: `docs/changes/**` のみ（`docs/UX_UI_SPEC.md`・`docs/SPECIFICATION.md`・IF・型契約・テスト・実装コードは編集禁止）。
 - **UI/UX 影響なし時の扱い**: UI/UX に一切影響しない純粋バックエンド・暗号・内部データ処理のみのタスクは、`Phase 0C` にて「UI/UX 影響なし（該当なし）」を明示確認して停止ゲート⓪-C を省略し `Phase 1` へ進める。
-- **必須承認ゲート⓪-C（全モード共通・UI/UX 変更時必須）**: UI/UX 設計仕様を起草したら、`docs/WORKFLOW_STATE.md` を `status: awaiting_ux_ui_approval`（`next_phase: Phase 1`）へ更新して **必ず一旦停止** し、UX フロー・UI 影響全数インベントリ・純粋 UI 部品抽出候補をユーザーへ提示する。**ユーザーの明示承認を得てから** `Phase 1（IF設計）` へ進む。
+- **必須承認ゲート⓪-C（全モード共通・UI/UX 変更時必須）**: UI/UX 設計仕様を起草したら、`docs/WORKFLOW_STATE.md` を `status: awaiting_ux_ui_approval`（`next_phase: Phase 1`）へ更新して **必ず一旦停止** し、UX フロー・UI 影響全数インベントリ・純粋 UI 部品抽出候補・実ブラウザ撮影対象リストをユーザーへ提示する。**ユーザーの明示承認を得てから** `Phase 1（IF設計）` へ進む。
 
 ---
 
@@ -288,13 +292,14 @@ Phase 2 最終 Pass 確定 IF 定義書および `docs/SPECIFICATION.md`＋`CHAN
 
 - **役割**: UX/UI 品質検証アーキテクト（UX/UI Verification Designer）
 - **生成する 2 種の必須成果物**（`docs/TEST_DESIGN.md` / `docs/test-designs/*.md` へ記録）：
-  1. **UX/UI 自動テストマトリクス（`Phase 5` Red で全件コード化）**:
+  1. **UX/UI 自動テストマトリクス（`Phase 5` Red で全件コード化する 5 層）**:
      - **層 1（純粋 UI 部品 `U-xx` 単体テスト）**: Props 契約・状態マトリクス・入力検証・仮名マスク・ゼロピル・キーボード操作。
      - **層 2（全対象親コンテナ／全導線の実結線・実描画テスト）**: `Phase 0C` の UI 影響全数インベントリで「対象」とされた **すべての親画面・モーダレス窓・サイドバー版画面・クイックフォーム** について、抽出した `U-xx` の共通利用・Props 受け渡し・ボタン/フォーム操作のストア貫通・実表示ラベルを検証。
      - **層 3（UX ジャーニー貫通テスト）**: 入口 → 操作 → フィードバック → 別画面/別視点での反映 → 編集/Undo の一連ユーザー体験フローを検証。
      - **層 4（機械スキャン `grep` 消込み対象パターン定義）**: 横断 UI ルール（例：禁止表記、旧 ID 連結パターン、旧直書き JSX、無反応ハンドラ等）に対する `src/components/**` 全ファイル検索パターンと許可例外基準を明文化。
+     - **層 5（Playwright 実ブラウザ視覚＆DOM 実測検証：`e2e/**/*.e2e.ts`）**: `Phase 0C` の実ブラウザ撮影対象リスト（合成データ限定）に基づき、実ブラウザ上での横はみ出し `0px`（`scrollWidth <= clientWidth`）・コンソール/ページエラー `0` 件・実クリック/テーマ切替等の状態反映・ボタンタップ領域等の DOM 実測指標、および GitHub Pages 公開用 PNG＋`manifest.json` 出力シナリオを定義。
   2. **UX/UI 検収チェックリスト（`Phase 7` 攻撃・`Phase 10` 検収の公式採点表）**:
-     - `Phase 0C` の **UI 影響全数インベントリ全行と 1 対 1 で対応する消込み行**（画面・導線名／使用すべき `U-xx`／対応実結線テスト ID／`grep` 残存 0 件確認欄）。
+     - `Phase 0C` の **UI 影響全数インベントリ全行と 1 対 1 で対応する消込み行**（画面・導線名／使用すべき `U-xx`／対応実結線テスト ID／`grep` 残存 0 件確認欄／実ブラウザ撮影 URL・DOM 実測結果・AI 目視確認欄）。
      - 状態マトリクス（通常・空・大量・エラー・仮名・ライト＆ダーク・モバイル 44px）および視覚・UX 品質（タイトル最優先・ID 控えめ・文言統一・見切れ/重なりゼロ）の点検項目。
 - **UI/UX 影響なし時の扱い**: `Phase 0C` で「UI/UX 影響なし」と確定済みのタスクのみ、`Phase 4C` でも「UI/UX 検証該当なし」を明記して簡潔通過する。
 - **編集権限**: テスト設計書（`docs/TEST_DESIGN.md`, `docs/test-designs/*.md`）のみ（テストコード・実装コード編集禁止）。
@@ -304,11 +309,11 @@ Phase 2 最終 Pass 確定 IF 定義書および `docs/SPECIFICATION.md`＋`CHAN
 
 #### Phase 5: Red（失敗テストコードの生成 ＆ 失敗観測）
 
-Phase 4A（Confirmation）・Phase 4B（Black-Box Falsification）・Phase 4C（UX/UI 自動テストマトリクス）で確定した全マトリクスを、実行可能なテストコード（`*.test.ts` / `*.test.tsx`）へ変換し、実装前に失敗（Red）を実際に観測する。
+Phase 4A（Confirmation）・Phase 4B（Black-Box Falsification）・Phase 4C（UX/UI 5 層自動テストマトリクス）で確定した全マトリクスを、実行可能なテストコード（`*.test.ts` / `*.test.tsx` および UI/UX 変更時の `e2e/**/*.e2e.ts`）へ変換し、実装前に失敗（Red）を実際に観測する。
 
 - **入力**: Phase 2 確定済みの個別 IF 定義書、Phase 4A/4B/4C テスト設計マトリクス。
-- **活動（Step 5）**: Google TypeScript Style Guide 準拠（AAA パターン・1 テスト 1 責務・Parameterized Test `it.each`・テスト間完全独立）でテストコードを生成し、Vitest を実行して期待どおりの失敗（Red）を観測する。
-- **編集権限**: テストコード（`*.test.ts` / `*.test.tsx`）およびテスト専用ヘルパーのみ。
+- **活動（Step 5）**: Google TypeScript Style Guide 準拠（AAA パターン・1 テスト 1 責務・Parameterized Test `it.each`・テスト間完全独立）でテストコードを生成し、Vitest を実行して期待どおりの失敗（Red）を観測する。あわせて UI/UX 変更時は `e2e/**/*.e2e.ts`（合成データ限定・PNG ＆ DOM 実測出力）を追加/更新し、型整合（`tsc --noEmit`）を確認する（実ブラウザ起動は CI / GitHub Pages で実行する）。
+- **編集権限**: テストコード（`*.test.ts` / `*.test.tsx` / `e2e/**/*.e2e.ts`）およびテスト専用ヘルパーのみ。
 - **禁止事項**: **プロダクション実装コードの編集禁止**。必ずテスト失敗（Red）を実行観測してから `Phase 6` へ進む。
 
 ---
@@ -375,7 +380,10 @@ npm run test                 # Phase 9-2: Vitest 全単体・契約・White-Box�
 npm run build                # Phase 9-3: 本番 PWA ビルド検証
 ```
 
-- **ハイブリッド停止②（必須）**: `docs/WORKFLOW_STATE.md` が `orchestration_mode: hybrid` かつ現在モデルが `lead_model`（Neon / Carbon）でない場合、Phase 9 全通過時点で `docs/WORKFLOW_STATE.md` を `status: awaiting_model_switch`（`next_phase: Phase 10`）へ更新し、検収のため `lead_model` へのモデル切替を案内して **必ず一旦停止** する（すでに `lead_model` で実行中の場合は停止せず独立した `Phase 10` へ進む）。
+- **停止ゲート②-V（全モード共通・UI/UX 変更時必須：実ブラウザ視覚検証 Push ＆ CI 完了待機）**:
+  - `Phase 0C` で UI/UX 影響ありとされたタスクは、`Phase 9` の全ローカル検証通過後に `docs/WORKFLOW_STATE.md` を `status: awaiting_visual_ci`（`next_phase: Phase 10`）へ更新し、**必ず一旦停止** してユーザーに AI Studio の GitHub 連携 UI から手動 Push を依頼する（※AI Studio 側でコミットメッセージは自動入力されるため、推奨コミットメッセージの提示は不要。また、スクリーンショット画像はリポジトリへ一切コミットしない）。
+  - ユーザーの Push 完了報告後、`ShokoBan Visual Verify (Pages)` ワークフローの完了を確認し、GitHub Pages（`https://jakenjarvis.github.io/ShokoBan/latest/manifest.json`）から最新 `commit` SHA・DOM 実測メトリクスおよび対象 PNG スクリーンショットを取得して `Phase 10（検収）` へ進む（UI/UX 影響が一切ない純粋バックエンド変更のみ、根拠を明記して省略可）。
+- **ハイブリッド停止②（必須）**: `docs/WORKFLOW_STATE.md` が `orchestration_mode: hybrid` かつ現在モデルが `lead_model`（Neon / Carbon）でない場合、Phase 9 全通過（および停止ゲート②-V の Push 依頼案内と同時、または CI 完了後の検収開始前）に `docs/WORKFLOW_STATE.md` を `status: awaiting_model_switch`（`next_phase: Phase 10`）へ更新し、検収のため `lead_model` へのモデル切替を案内して **必ず一旦停止** する（すでに `lead_model` で実行中の場合はモデル切替停止なしで独立した `Phase 10` へ進む）。
 
 ---
 
@@ -383,18 +391,19 @@ npm run build                # Phase 9-3: 本番 PWA ビルド検証
 
 #### Phase 10: 検収（最終審査 — 完全読取専用）
 
-`Phase 9（自動検証）` 全通過後、上位モデル（ハイブリッド時は `lead_model` である Neon / Carbon、単体モード時は現在モデル）が、実装者バイアスから切り離して以下 4 観点を最終審査する。
+`Phase 9（自動検証）` 全通過（および UI/UX 変更時は停止ゲート②-V の実ブラウザ視覚検証 CI 完了）後、上位モデル（ハイブリッド時は `lead_model` である Neon / Carbon、単体モード時は現在モデル）が、実装者バイアスから切り離して以下 6 観点を最終審査する。
 
 - **役割**: 最終検収責任者（Acceptance Reviewer）
-- **審査 5 観点**:
+- **審査 6 観点**:
   1. **仕様・CHANGE・UX/UI・SSOT 意味的一致と非デグレ**: `docs/SPECIFICATION.md`＋`docs/UX_UI_SPEC.md`＋承認済 `CHANGE` / `UX-UI` 差分・個別 IF 定義書と実装挙動に意味的な乖離・手抜き・既存機能の隠れた到達不能化がないか。
-  2. **UI 影響全数インベントリ ＆ UX/UI 検収チェックリストの 1 対 1 消込み（UI 変更時必須）**: AC 単位の要約合格を禁止し、`Phase 0C` の UI 影響全数インベントリおよび `Phase 4C` の UX/UI 検収チェックリストの **全行に対して「実装ファイル／共通 `U-xx` 適用／実結線テスト ID／機械スキャン残存 0 件」を 1 行ずつ突き合わせ**、1 行でも漏れがあれば NG 差戻しとする。
-  3. **多層テスト妥当性**: Phase 4A（Confirmation）・Phase 4B（Black-Box Falsification）・Phase 4C（UX/UI 2 層実結線＆ジャーニー）・Phase 7（White-Box Falsification）の観点が欠落なくテスト化され、テスト緩和・アサーション形骸化・YAGNI 的ハードコードがないか。
+  2. **UI 影響全数インベントリ ＆ UX/UI 検収チェックリストの 1 対 1 消込み（UI 変更時必須）**: AC 単位の要約合格を禁止し、`Phase 0C` の UI 影響全数インベントリおよび `Phase 4C` の UX/UI 検収チェックリストの **全行に対して「実装ファイル／共通 `U-xx` 適用／実結線テスト ID／機械スキャン残存 0 件／実画面撮影・目視結果」を 1 行ずつ突き合わせ**、1 行でも漏れがあれば NG 差戻しとする。
+  3. **多層テスト妥当性**: Phase 4A（Confirmation）・Phase 4B（Black-Box Falsification）・Phase 4C（UX/UI 5 層自動テスト）・Phase 7（White-Box Falsification）の観点が欠落なくテスト化され、テスト緩和・アサーション形骸化・YAGNI 的ハードコードがないか。
   4. **責務・セキュリティ不変条件**: 外部/内部二分法、3 抽象層境界、E2EE・Zeroize・仮名 5 大漏洩ガード＆仮名→実名復帰パスフレーズ認証・SSRF・Firestore 不変条件・UX 規律に違反がないか。
   5. **自動検証証跡**: Phase 9 の全コマンド（`format:check` / `lint` / `test` / `build`）が最新コードで通過しているか。
+  6. **実ブラウザ視覚検収（UI/UX 変更時必須）**: GitHub Pages（`https://jakenjarvis.github.io/ShokoBan/latest/manifest.json`）の最新実行結果について、①対象コミット SHA の一致、②全ケースの DOM 実測（横はみ出し `0px`・コンソール/ページエラー `0` 件・実クリック状態反映・タップ領域等）が全 Pass であること、③AI が対象 PNG スクリーンショットを直接視覚確認し、見切れ・重なり・文字潰れ・テーマ崩れ・横溢れ・無反応 UI が 0 件であること、④ユーザーへ確認用ギャラリー URL（`https://jakenjarvis.github.io/ShokoBan/`）を提示することを必須とする。**UI/UX 変更があるにもかかわらず実画像未確認のまま Pass・完了宣言することを厳禁とする**（確認後に一時ダウンロードしたローカル画像は必ず削除する）。
 - **編集権限**: **仕様書・UX/UI 原本・CHANGE・IF・テスト・プロダクションコードすべて完全読取専用（一切の編集禁止）**（※終了時の遷移・停止・差戻記録に伴う `docs/WORKFLOW_STATE.md` 状態値更新のみ例外）。
 - **判定結果と遷移**:
-  - **Pass（全観点合格）**: 検収合格を宣言し、独立した **Phase 11（原本仕様書統合・アーカイブ）** へ進む（※Phase 10 と Phase 11 を統合しない）。
+  - **Pass（全 6 観点合格）**: 検収合格を宣言し、独立した **Phase 11（原本仕様書統合・アーカイブ）** へ進む（※Phase 10 と Phase 11 を統合しない）。
   - **NG（1 点でも不備あり → 差戻）**: 具体的な NG 指摘・§2.2 に基づく差戻先フェーズ・推奨モデルと理由を `docs/WORKFLOW_STATE.md` へ記録し、**ハイブリッド時は必ず一旦停止（停止③）してモデル切替タイミングを提供する**。
 
 ---
@@ -432,6 +441,7 @@ AI Studio の継続チャット環境では内部 Compaction が非明示に発�
    - **停止①（Phase 4C 完了 → Phase 5 開始前・`hybrid` 時必須）**: 作業難易度・リスク・変更規模の損益分岐および 5 大破綻パターンに基づき、`Phase 5〜9` の推奨モデルと理由を提示して必ず一旦停止。
    - **任意停止（Phase 6 完了 → Phase 7 開始前・`hybrid` かつ軽量モデル実装・高リスク案件時）**: 暗号・認証・`firestore.rules`・大規模 UI 配線・複雑な状態遷移では、`Phase 7（White-Box Falsification）` の敵対的攻撃を `lead_model` で実施する切替を提案可能。
    - **任意停止（Phase 2 Fail → Phase 3 開始前・`hybrid` 時）**: Phase 3 が大量の定型文書同期のみなら任意で切替提案可（Helium 実施後は `Phase 2 再監査` 前に `lead_model` 復帰のため一旦停止する）。
+   - **停止ゲート②-V（Phase 9 自動検証完了 → 手動 Push ＆ CI 実画面確認待機・UI/UX 変更時は全モード共通必須）**: `docs/WORKFLOW_STATE.md` を `status: awaiting_visual_ci` へ更新し、ユーザーに Push（コミットメッセージ提示不要）を依頼して一旦停止。`ShokoBan Visual Verify (Pages)` 完了後、GitHub Pages の `latest/manifest.json` ＆ PNG を確認してから `Phase 10` へ進む。
    - **停止②（Phase 9 自動検証完了 → Phase 10 検収前・`hybrid` かつ軽量モデル実行中のみ必須）**: `lead_model` への復帰を案内して必ず一旦停止。
    - **停止③（Phase 10 検収 NG または軽量モデル実行中の上流差戻時・`hybrid` 時必須）**: 差戻先フェーズ・理由・推奨モデルを `WORKFLOW_STATE.md` へ記録して必ず一旦停止。
 3. **誤モデル進行ガード**:
@@ -453,9 +463,9 @@ AI Studio の継続チャット環境では内部 Compaction が非明示に発�
 | **4. 公開 IF 不足/変更・`U-xx` 抽出漏れ・責務分割誤り** | 公開シグネチャ変更、新部品・新 `U-xx` 抽出漏れ、オプショナル Props 逃げ、外部コンテキスト漏洩、層逆流依存、IF 曖昧仕様 | **Phase 1**（IF 設計）<br>※Phase 2 指摘の枠内調整なら **Phase 3** | `1`（または `3`）→ **必ず `2` 再監査 Pass** → `4A〜11` | `Phase 3` から `4A` への直行厳禁。`Phase 8`（Refactor）内で公開 IF を無断変更しない |
 | **5. 正常系・AC・有効組合せのテスト観点漏れ** | `CHANGE.md` の AC や正当遷移・ビジネスルールの検証観点が `TEST_DESIGN.md` に欠落 | **Phase 4A**（Confirmation テスト設計） | `4A` → `4B` / `4C`（影響確認）→ `5〜11` | テスト設計書を更新せずにテストコードだけ場当たり追加しない |
 | **6. 異常系・境界値・攻撃の設計観点漏れ** | 11 項目エッジケース・Dirty Dozen・不正遷移・Mutation 観点のブラックボックス設計漏れ | **Phase 4B**（Black-Box Falsification テスト設計） | `4B` → `4C`（影響確認）→ `5〜11` | テスト設計書を更新せずにテストコードだけ場当たり追加しない |
-| **7. UX/UI 検証テスト・実結線・チェックリスト設計漏れ** | 対象親コンテナの実結線テスト漏れ、UX ジャーニー欠落、機械スキャン対象漏れ、検収チェックリスト行不足 | **Phase 4C**（UX/UI 検証テスト＆チェックリスト設計） | `4C`（必要時停止①）→ `5〜11` | `U-xx` 単体テストのみで親コンテナ実結線設計を省かない |
-| **8. テストコードの不備** | パス誤り・Fixture 型不整合・正規表現ミス・Red 未観測・アサーション形骸化・テスト間依存 | **Phase 5**（Red） | `5`（テスト修正＆Red 再観測）→ `6〜11` | **`Phase 6（Green）`・`Phase 8（Refactor）` 内での `*.test.ts(x)` 直接修正は絶対禁止**。既存セキュリティ検証の緩和禁止 |
-| **9. 実装バグ・UI 結線/展開漏れ・White-Box 攻撃成功** | Red テスト未通過、Phase 7 攻撃テストで Red 観測（分岐死角・レース条件・Props 渡し忘れ・一部画面未対応・直書き JSX 残存・Zeroize 漏れ等）、契約エラー未返却 | **Phase 6**（Green） | `6`（修正・全数消込み＆全 Green）→ `7`（必要時再攻撃）→ `8〜11` | テストを緩和して通す行為、`Phase 7` / `9` / `10` 内での実装直接修正を厳禁 |
+| **7. UX/UI 検証テスト・実結線・実ブラウザ撮影・チェックリスト設計漏れ** | 対象親コンテナの実結線テスト漏れ、UX ジャーニー欠落、機械スキャン対象漏れ、Playwright 実ブラウザ撮影・DOM 実測シナリオ漏れ、検収チェックリスト行不足 | **Phase 4C**（UX/UI 検証テスト＆チェックリスト設計） | `4C`（必要時停止①）→ `5〜11` | `U-xx` 単体テストのみで親コンテナ実結線や実ブラウザ撮影設計を省かない |
+| **8. テストコードの不備** | パス誤り・Fixture 型不整合・正規表現ミス・Red 未観測・アサーション形骸化・テスト間依存・`e2e/**/*.e2e.ts` のセレクタ/シナリオ誤り | **Phase 5**（Red） | `5`（テスト修正＆Red 再観測）→ `6〜11` | **`Phase 6（Green）`・`Phase 8（Refactor）` 内での `*.test.ts(x)` / `e2e/**/*.e2e.ts` 直接修正は絶対禁止**。既存セキュリティ検証の緩和禁止 |
+| **9. 実装バグ・UI 結線/展開漏れ・実ブラウザ視覚崩れ・White-Box 攻撃成功** | Red テスト未通過、Phase 7 攻撃テストで Red 観測（分岐死角・レース条件・Props 渡し忘れ・一部画面未対応・直書き JSX 残存・Zeroize 漏れ等）、Visual Verify / Phase 10 で検出された実ブラウザ上の横はみ出し・重なり・見切れ・テーマ崩れ・操作無反応・コンソールエラー、契約エラー未返却 | **Phase 6**（Green） | `6`（修正・全数消込み＆全 Green）→ `7`（必要時再攻撃）→ `8〜9`（停止②-V 再撮影）→ `10〜11` | テストを緩和して通す行為、`Phase 7` / `9` / `10` 内での実装直接修正を厳禁 |
 | **10. コードスタイル・品質・静的ガード違反** | Biome フォーマット/Lint エラー、過大なネスト、重複、ハードコーディング、アーキテクチャガード違反（公開 IF・テスト不変） | **Phase 8**（Refactor） | `8` → `9` → `10` → `11` | `Phase 9（自動検証）` 内での直接修正禁止。公開 IF 変更が必要なら問題種別 4（`Phase 1`）へ差戻 |
 | **11. 原本仕様書統合時の不整合（Phase 11 作業中）** | `SPECIFICATION.md` / `UX_UI_SPEC.md` への転記漏れ・リンク切れ・表記ゆれ／または統合時に発覚した原本仕様との本質的矛盾 | 記述ミス：**Phase 11** 内修正<br>仕様矛盾：**Phase 0B / 0C** | 記述ミス：`11` 内で再検証完了<br>仕様矛盾：`0B / 0C` → 承認 → `1〜11` | `Phase 11` でのコード・テスト編集厳禁 |
 
@@ -486,7 +496,7 @@ AI がヒアリング・仕様策定・IF 設計・監査・テスト・実装�
 7. **外部/内部条件分離の遵守**: IF 定義書の「外部コンテキスト」を部品内部の条件分岐へ持ち込まない。
 8. **言語規約の遵守**: 実装・テストともに [設計・開発原則](./ENGINEERING_PRINCIPLES.md) および Google TypeScript Style Guide に従う。
 9. **問題種別ごとの手戻りルール厳守**: どのフェーズで問題を発見しても、権限外ファイルを直接書き換えず、§2.2 の手戻りルール表に従って正しい差戻先フェーズへ戻す（特に `Phase 6/8` でのテスト直接編集と `Phase 7` での実装直接修正を厳禁）。
-10. **Compaction 耐性チェックポイント ＆ 全停止ゲート厳守**: 着手・再開前に必ず [`docs/WORKFLOW_STATE.md`](../WORKFLOW_STATE.md) を参照し、停止ゲート（⓪-A・⓪-B・⓪-C・①・②・③・高リスク任意停止）および誤モデル進行ガードを厳守する。
+10. **Compaction 耐性チェックポイント ＆ 全停止ゲート厳守**: 着手・再開前に必ず [`docs/WORKFLOW_STATE.md`](../WORKFLOW_STATE.md) を参照し、停止ゲート（⓪-A・⓪-B・⓪-C・①・②-V・②・③・高リスク任意停止）および誤モデル進行ガードを厳守する。
 
 ---
 
@@ -502,13 +512,13 @@ AI がヒアリング・仕様策定・IF 設計・監査・テスト・実装�
 | **Phase 3: IFリファクタリング** | [IF監査・リファクタリング規範](./IF_REFACTORING_GUIDE.md), [責務分割・責務割当規範](./RESPONSIBILITY_ALLOCATION.md), Phase 2 監査指摘一覧, 全関連 IF 定義書, [アーキテクチャ層マッピング](../ARCHITECTURE_LAYERS.md) |
 | **Phase 4A: Confirmationテスト設計** | [網羅的テストコード生成ガイドライン §2(Step 1〜3)](./TEST_GENERATION_GUIDE.md), [テスト設計書](../TEST_DESIGN.md), Phase 2 最終 Pass 確定済 IF 定義書, [プロダクト・機能正本仕様書](../SPECIFICATION.md), 稼働中 `docs/changes/*.md` |
 | **Phase 4B: Black-Box Falsificationテスト設計** | [網羅的テストコード生成ガイドライン §2(Step 4)・§3](./TEST_GENERATION_GUIDE.md), [テスト設計書](../TEST_DESIGN.md), Phase 2 確定済 IF 定義書, 稼働中 `docs/changes/*.md`, [セキュリティ仕様書](../../security_spec.md) |
-| **Phase 4C: UX/UI検証テスト＆チェックリスト設計** | [網羅的テストコード生成ガイドライン §2(Phase 4C)](./TEST_GENERATION_GUIDE.md), [UX/UI 正本仕様書](../UX_UI_SPEC.md), 稼働中 `docs/changes/*`（UX/UI 設計仕様）, Phase 2 確定済 `U-xx` IF 定義書, [テスト設計書](../TEST_DESIGN.md), [ワークフロー状態](../WORKFLOW_STATE.md) |
+| **Phase 4C: UX/UI検証テスト＆チェックリスト設計** | [網羅的テストコード生成ガイドライン §2(Phase 4C)](./TEST_GENERATION_GUIDE.md), [UX/UI 正本仕様書](../UX_UI_SPEC.md), 稼働中 `docs/changes/*`（UX/UI 設計仕様）, Phase 2 確定済 `U-xx` IF 定義書, [テスト設計書](../TEST_DESIGN.md), [実ブラウザ視覚検証定義](../../.github/workflows/visual-verify.yml), [ワークフロー状態](../WORKFLOW_STATE.md) |
 | **Phase 5: Red** | [網羅的テストコード生成ガイドライン §2(Step 5)](./TEST_GENERATION_GUIDE.md), 本書 §2 Phase 5, Phase 2 確定済 IF 定義書, Phase 4A/4B/4C テスト設計書 |
 | **Phase 6: Green** | [設計・開発原則](./ENGINEERING_PRINCIPLES.md), 本書 §2 Phase 6・§2.2, Phase 2 確定済 IF 定義書, 稼働中 UX/UI 設計仕様 ＆ Phase 4C 機械スキャン対象 |
 | **Phase 7: White-Box Falsification** | [網羅的テストコード生成ガイドライン §5](./TEST_GENERATION_GUIDE.md), 本書 §2 Phase 7・§2.2, Phase 2 確定済 IF 定義書, Phase 4C UX/UI チェックリスト, Green 実装コード, [セキュリティ仕様書](../../security_spec.md) |
 | **Phase 8: Refactor** | [設計・開発原則](./ENGINEERING_PRINCIPLES.md), [責務分割・責務割当規範](./RESPONSIBILITY_ALLOCATION.md), 本書 §2 Phase 8・§2.2, Phase 2 確定済 IF 定義書 |
-| **Phase 9: 自動検証** | 本書 §2 Phase 9・§2.2, [CI 多層検証定義](../../.github/workflows/ci.yml), [ワークフロー状態](../WORKFLOW_STATE.md) |
-| **Phase 10: 検収** | 本書 §2 Phase 10・§2.1・§2.2, [プロダクト・機能正本仕様書](../SPECIFICATION.md), [UX/UI 正本仕様書](../UX_UI_SPEC.md), 稼働中 `docs/changes/*.md`, 全関連 IF 定義書, Phase 4C UX/UI 検収チェックリスト, [テスト設計書](../TEST_DESIGN.md), [セキュリティ仕様書](../../security_spec.md), [ワークフロー状態](../WORKFLOW_STATE.md) |
+| **Phase 9: 自動検証** | 本書 §2 Phase 9・§2.2, [CI 多層検証定義](../../.github/workflows/ci.yml), [実ブラウザ視覚検証定義](../../.github/workflows/visual-verify.yml), [ワークフロー状態](../WORKFLOW_STATE.md) |
+| **Phase 10: 検収** | 本書 §2 Phase 10・§2.1・§2.2, [プロダクト・機能正本仕様書](../SPECIFICATION.md), [UX/UI 正本仕様書](../UX_UI_SPEC.md), 稼働中 `docs/changes/*.md`, 全関連 IF 定義書, Phase 4C UX/UI 検収チェックリスト, [テスト設計書](../TEST_DESIGN.md), [実ブラウザ視覚検証定義](../../.github/workflows/visual-verify.yml), [セキュリティ仕様書](../../security_spec.md), [ワークフロー状態](../WORKFLOW_STATE.md) |
 | **Phase 11: 原本仕様書統合** | 本書 §2 Phase 11, [プロダクト・機能正本仕様書](../SPECIFICATION.md), [UX/UI 正本仕様書](../UX_UI_SPEC.md), 稼働中 `docs/changes/*.md`, [データフォーマット仕様書](../DATA_FORMAT_SPEC.md), [要件チェックリスト](../REQUIREMENTS_CHECKLIST.md), [ワークフロー状態](../WORKFLOW_STATE.md), [ハイブリッド運用ログ](../reference/HYBRID_WORKFLOW_LOG.md) |
 
 ---

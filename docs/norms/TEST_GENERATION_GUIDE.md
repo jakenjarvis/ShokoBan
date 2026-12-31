@@ -1,6 +1,6 @@
 # 証拠番（ShokoBan）網羅的テストコード生成ガイドライン
 
-> **位置づけ**: 本書は、Phase 2（IF監査）で最終確定した個別 IF 定義書（`docs/interfaces/*.md`）および `docs/SPECIFICATION.md`・`docs/UX_UI_SPEC.md`＋承認済 `docs/changes/*.md` を SSOT として、**Phase 4A（Confirmation テスト設計：Step 1〜3）**・**Phase 4B（Black-Box Falsification テスト設計：Step 4）**・**Phase 4C（UX/UI 検証テスト＆チェックリスト設計：Step 4C）**・**Phase 5（Red テストコード生成：Step 5）**・**Phase 7（White-Box Falsification：Green 実装コード＆親コンテナ UI 配線敵対破壊テスト）** を厳格に独立分離し、**仕様確証（Confirmation）**・**契約破壊（Black-Box Falsification）**・**UX/UI 全数検証（4 層自動テスト＋検収チェックリスト）**・**実装構造破壊（White-Box Falsification）** の四層で網羅的なテストを設計・実装するためのガイドラインである。
+> **位置づけ**: 本書は、Phase 2（IF監査）で最終確定した個別 IF 定義書（`docs/interfaces/*.md`）および `docs/SPECIFICATION.md`・`docs/UX_UI_SPEC.md`＋承認済 `docs/changes/*.md` を SSOT として、**Phase 4A（Confirmation テスト設計：Step 1〜3）**・**Phase 4B（Black-Box Falsification テスト設計：Step 4）**・**Phase 4C（UX/UI 検証テスト＆チェックリスト設計：Step 4C）**・**Phase 5（Red テストコード生成：Step 5）**・**Phase 7（White-Box Falsification：Green 実装コード＆親コンテナ UI 配線敵対破壊テスト）** を厳格に独立分離し、**仕様確証（Confirmation）**・**契約破壊（Black-Box Falsification）**・**UX/UI 全数検証（5 層自動テスト＋検収チェックリスト）**・**実装構造破壊（White-Box Falsification）** の四層で網羅的なテストを設計・実装するためのガイドラインである。
 
 AI にドキュメントからテストコードを生成させる際、単に「テストを書いて」と指示すると正常系中心の表面的なコードしか生成されず、さらに UI 改修では一部画面だけの実装漏れ・親コンテナでの Props 渡し忘れ・画面間の表記揺れが頻発する。必ず **Phase 4A（Confirmation テスト設計）** → **Phase 4B（Black-Box Falsification テスト設計）** → **Phase 4C（UX/UI 検証テスト＆チェックリスト設計）** → **Phase 5（Red テスト生成＆失敗観測）** → **Phase 6（Green 実装＋全数 `grep` 監査）** → **Phase 7（White-Box Falsification 敵対破壊テスト）** を 1 フェーズずつ独立実行すること。これらを 1 工程へ結合してはならない。
 
@@ -17,7 +17,7 @@ AI にドキュメントからテストコードを生成させる際、単に�
 - シニア QA エンジニア（11 項目エッジケース・セキュリティ攻撃の網羅）
 
 **【Phase 4C：UX/UI 品質検証アーキテクト】UX/UI 仕様の全数自動化＆検収チェックリスト設計**
-- UX/UI テスタビリティ設計者（`Phase 0C` の UX ジャーニー・UI 影響全数インベントリ・状態マトリクスから、純粋 `U-xx` 単体・**全対象親コンテナ配線**・UX ジャーニー・機械 `grep` の 4 層テスト仕様と 1 対 1 検収チェックリストを設計する）
+- UX/UI テスタビリティ設計者（`Phase 0C` の UX ジャーニー・UI 影響全数インベントリ・状態マトリクス・実ブラウザ撮影対象リストから、純粋 `U-xx` 単体・**全対象親コンテナ配線**・UX ジャーニー・機械 `grep`・**Playwright 実ブラウザ視覚＆DOM 実測**の 5 層テスト仕様と 1 対 1 検収チェックリストを設計する）
 
 **【Phase 7：White-Box Falsification 担当】Green 実装コードの敵対的破壊（実装精読反証）**
 - Red Team / 敵対的コード監査者（Green 実装コードおよび全親コンテナの呼び出し箇所を直接精読し、実装固有の分岐ミス・レース条件・Props 渡し漏れ・一部画面の直書き JSX 残存・Zeroize 漏れ・例外握りつぶし・Mutation 抜けを悪意を持って潰す）
@@ -60,27 +60,29 @@ Confirmation 担当ペルソナとして、仕様準拠の観点でテストマ�
 
 ---
 
-### 【Phase 4C: UX/UI 検証テスト＆チェックリスト設計】Step 4C: 4 層 UX/UI 自動テスト仕様 ＆ 検収チェックリスト作成
+### 【Phase 4C: UX/UI 検証テスト＆チェックリスト設計】Step 4C: 5 層 UX/UI 自動テスト仕様 ＆ 検収チェックリスト作成
 `Phase 4B` 完了後、独立フェーズとして **UX/UI 品質検証アーキテクト** へ切替し、`Phase 0C` の UX/UI 設計仕様（`docs/UX_UI_SPEC.md`＋稼働中 `CHANGE.md` の UX/UI 設計仕様）および確定済 `U-xx` IF 定義書を入力に、以下の **2 種類の成果物** を `docs/TEST_DESIGN.md` / `docs/test-designs/**` へ設計する（※ `Phase 0C` で「UI/UX 影響なし」と確認された純粋バックエンド変更のみ、理由を明記して省略可）。
 
-1. **自動化 UX/UI テストマトリクス（Phase 5 Red でコード化する 4 層）**
+1. **自動化 UX/UI テストマトリクス（Phase 5 Red でコード化する 5 層）**
    - **層 1：純粋 UI 部品（`U-xx`）単体テスト** — Props・状態マトリクス（通常／空／大量／エラー／実行前無効／ライブ仮名／ライト＆ダーク／モバイル）・コールバック契約を全ケース検証。
    - **層 2：全対象親コンテナ実配線・描画テスト（最重要・実装漏れ封殺）** — `Phase 0C` の UI 影響全数インベントリで「対象」とした **すべての親画面・モーダレス窓・クイック登録フォーム・ドロワー・モーダル** について、「実際に変更後 UI が描画され、必須 Props が渡され、操作がストア／アクションへ到達すること」をテストケースとして 1 画面も欠かさず列挙する（代表 1 画面サンプリング禁止）。
    - **層 3：UX ジャーニー貫通テスト** — ユーザーの主要タスク（例：作成→編集→別ビュー確認→切替→保存→再表示）が途切れず、導線対称性マトリクスの全入口から一貫した UX で完遂できることを検証。
    - **層 4：横断 UI ルール機械スキャン仕様（`grep` / AST ガード）** — ID 控えめ表示・直書き `<option>` 禁止・色コード／Z-index 直書き禁止・禁止 API（`window.alert` 等）・ゼロピル・旧用語／旧 UI 残骸を検出するための正確な正規表現パターンと「正当な例外の判定基準」を定義。
+   - **層 5：Playwright 実ブラウザ視覚＆DOM 実測検証仕様（`e2e/**/*.e2e.ts`、合成データ限定）** — `Phase 0C` の実ブラウザ撮影対象リストに基づき、デスクトップ（`1280×800`）・モバイル（`375×812`）× ライト／ダークの各シナリオで、横はみ出し `0px`（`scrollWidth <= clientWidth`）・コンソール/ページエラー `0` 件・実クリック状態反映・タップ領域等の DOM 実測検証と、GitHub Pages 公開用 PNG＋`manifest.json` 出力仕様を定義する（実データ・PII・機密の投入禁止）。
 2. **UX/UI 検収チェックリスト（Phase 7 攻撃＆Phase 10 検収の公式採点表）**
-   - `Phase 0C` の **UI 影響全数インベントリの全対象行と 1 対 1 で対応** する確認行（対象コンポーネント・期待 UI／導線・確認方法：自動テストID／grep／目視コード検証）。
-   - 状態マトリクス網羅・ライブ仮名 5 大ガード・情報優先度・文言一貫性・タッチ領域 44px／モバイル制約・ダークモード視認性の個別チェック項目。
+   - `Phase 0C` の **UI 影響全数インベントリの全対象行と 1 対 1 で対応** する確認行（対象コンポーネント・期待 UI／導線・確認方法：自動テストID／grep／目視コード検証／**実画面撮影 URL・DOM 実測結果・AI 目視確認欄**）。
+   - 状態マトリクス網羅・ライブ仮名 5 大ガード・情報優先度・文言一貫性・タッチ領域 44px／モバイル制約・ダークモード視認性・実ブラウザ横はみ出し `0px` ＆見切れ/重なりゼロの個別チェック項目。
 
 ---
 
 ### 【Phase 5: Red テスト生成】Step 5: テストコード生成 ＆ 失敗（Red）観測
-`Phase 4C` 完了（ハイブリッド時は停止①でのモデル確定）後、独立した `Phase 5` として Step 3（Confirmation）・Step 4（Black-Box Falsification）・Step 4C（UX/UI 4 層テスト）の全マトリクスを統合し、以下を厳守してテストコードを生成・実行して失敗（Red）を観測する（Google TypeScript Style Guide 準拠）。
+`Phase 4C` 完了（ハイブリッド時は停止①でのモデル確定）後、独立した `Phase 5` として Step 3（Confirmation）・Step 4（Black-Box Falsification）・Step 4C（UX/UI 5 層テスト）の全マトリクスを統合し、以下を厳守してテストコード（`*.test.ts(x)` および UI/UX 変更時の `e2e/**/*.e2e.ts`）を生成・実行して失敗（Red）を観測する（Google TypeScript Style Guide 準拠）。
 - **AAA パターン**（Arrange-Act-Assert）の厳守
 - **1 テスト 1 責務**（複数の無関係な検証を 1 ケースに詰め込まない）
 - **Parameterized Test**（`it.each` 等）の積極活用による境界値・組み合わせ網羅
 - **Fixture の最小化**とテスト間の完全独立性維持
 - **可読性優先**（テストコード自体が仕様書として読めること）
+- **実ブラウザ検証テスト（`e2e/**/*.e2e.ts`）の同期**: 合成データのみで動作する撮影・DOM 実測シナリオを追加/更新し、型整合（`tsc --noEmit`）を確認する（実ブラウザ実行・Pages 公開は Phase 9 後の停止ゲート②-V にて CI で実行する）
 
 ---
 
@@ -122,14 +124,14 @@ Phase 4B（Black-Box Falsification テスト設計）では、以下 11 項目�
 ---（Phase 4B 完了ゲート：Black-Box Falsification 確定後に独立フェーズ Phase 4C へ遷移）---
 
 ## Stage B-2（Phase 4C: UX/UI 検証テスト＆チェックリスト設計）: 全画面 UI 網羅＆UX 検証
-9. Automated UX/UI Test Matrix（層 1: 純粋 U-xx / 層 2: 全対象親コンテナ配線 / 層 3: UX ジャーニー / 層 4: grep スキャン仕様）
-10. UX/UI Acceptance Checklist（Phase 0C 全数インベントリ 1 対 1 チェック表＋状態・品質確認項目）
+9. Automated UX/UI Test Matrix（層 1: 純粋 U-xx / 層 2: 全対象親コンテナ配線 / 層 3: UX ジャーニー / 層 4: grep スキャン仕様 / 層 5: Playwright 実ブラウザ視覚＆DOM 実測）
+10. UX/UI Acceptance Checklist（Phase 0C 全数インベントリ 1 対 1 チェック表＋状態・品質確認項目＋実画面 URL・DOM 実測・AI 目視確認欄）
 
 ---（Phase 4C 完了ゲート：ハイブリッド時は停止① → 独立フェーズ Phase 5 へ遷移）---
 
 ## Stage C（Phase 5: Red テスト生成）: 統合テストコード生成 ＆ Red 実測
-11. Generated Test Code（4A + 4B + 4C を統合した独立・高可読テスト）
-12. Red Observation（Vitest 実行による期待どおりの失敗観測）
+11. Generated Test Code（4A + 4B + 4C を統合した独立・高可読テスト：`*.test.ts(x)` ＆ UI 変更時の `e2e/**/*.e2e.ts`）
+12. Red Observation（Vitest 実行による期待どおりの失敗観測 ＆ `e2e/**/*.e2e.ts` 型整合確認）
 
 ---（Phase 6: Green 本実装＋全数 grep 監査完了後に独立フェーズ Phase 7 へ遷移）---
 
