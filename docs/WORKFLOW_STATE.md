@@ -7,19 +7,19 @@
 
 ## 現在の実行状態
 
-- **status**: `awaiting_visual_ci`
-- **orchestration_mode**: `hybrid`（`hybrid` / `standalone` / `none`）
-- **lead_model**: `models/gemini-4-neon`（`hybrid` 時の上位モデル名。例: `models/gemini-4-neon`）
-- **active_change_doc**: `docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation.md`
-- **current_phase**: `Phase 9: 自動検証`
-- **next_phase**: `Phase 10: 検収`
-- **recommended_next_model**: `models/gemini-4-neon`
-- **recommendation_reason**: `第7回差戻の Phase 5〜9 全工程およびローカル4ゲート（format:check / lint / test 134ファイル・2080件 / build）が0エラーで通過。停止ゲート②-V として GitHub Push および ShokoBan CI（verify → visual-verify → deploy-pages）完了待ち。`
-- **task_summary**: `CHANGE-v2.6（REQ-189〜REQ-193）: 未解錠テーマ/文字サイズ修正・モバイル横溢れ修正・画面/PDF/テスト BIZ UDPGothic 統一・実ブラウザ視覚品質検証スイート全面拡充・README画面ギャラリー導線`
-- **target_ssot_docs**: `["docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation.md", "docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation-ux-ui.md", "docs/SPECIFICATION.md", "docs/UX_UI_SPEC.md", "docs/TEST_DESIGN.md", "docs/REQUIREMENTS_CHECKLIST.md", "README.md"]`
-- **visual_ci_evidence**: `{ "commitSha": "e5510b56bd89f4dfcc425b99a257a1e54d6fc439", "runId": "53275501955", "workflow": "ShokoBan CI (unified)", "jobs": { "verify": "success", "visual-verify": "success", "deploy-pages": "success" }, "expectedTotal": 28, "executed": 28, "passed": 28, "failed": 0, "skipped": 0, "unexecuted": 0, "allPassed": true, "aggregateViolations": { "maxOverflow": 0, "clipped": 0, "overlap": 0, "undersized": 0, "axeCritical": 0, "axeSerious": 0, "axeModerate": 0, "pseudonymLeak": 0, "consoleErrors": 0, "pageErrors": 0, "httpErrors": 0, "brokenImages": 0 }, "aiVisualInspection28of28": { "inspectedCount": 28, "cleanScreens": 20, "visualDefectsFound": 2, "defect1": "CanvasNodeCardAndOnNodeMenu.tsx <article className='absolute min-w-0 max-w-full'> が幅0pxのabsolute変換レイヤー配下で幅を0pxへ潰し、関係マップの全ノードカードが細い縦棒化（workspace-demo-graph-pc-light/dark-lg, overlay-*, quality-*）", "defect2": "quality-mobile-workspace-dark-lg.png (375x812・19px) にて UiGlobalMessageDock メッセージ行に flex-wrap がなくアクションボタンに圧迫され1文字幅に縦潰れし、さらに AppShell の pt-[72px] を超えて下部 UiCommandBar へ重なり" } }`
-- **remand_history**: `["#1 (commit 9e7a6a4 / run 52947788523): Phase 10 NG 6件→是正済", "#2 (commit 27304fb / run 52950567211): Phase 10 NG 4件→是正済", "#3 (commit df6c19f→ca461e9 / run 53241515878): Phase 10 NG 3件→是正済（28/28全実行達成）", "#4 (commit e176a6b / run 53244709570): Phase 10 NG 18件→コントラスト/nested-interactive/モバイル重なり/サイドバーはみ出し全解消", "#5 (commit 2dc5be0 / run 53246753583): Phase 10 NG 18件（label-content-name-mismatch）→全8箇所是正により27/28全合格・全A11y/視覚指標0違反達成", "#6 (commit 086cc25 / run 53249756936): Phase 10 NG 1件（E2Eシート切替漏れ）→是正・commit e5510b5 / run 53275501955 で全3ジョブ success・28/28全自動合格達成", "#7 (commit e5510b5 / run 53275501955): 全28/28実PNG目視確認で2件の実画面崩れ（①CanvasNodeCard max-w-full 幅潰れ、②375x812/19px UiGlobalMessageDock 縦潰れ＆重なり）を検出→Phase 5〜9完了・停止ゲート②-V 待機中"]`
-- **remand_notes**: `第7回差戻（停止ゲート②-V 待機中）: ローカル4ゲート全通過（format:check / lint / test 134ファイル・2080件 / build）。Push 後の ShokoBan CI 完了通知を受けたら最新コミットの manifest.json および実 PNG（特に影響画面と全数チェック）を確認し Phase 10 検収へ進む。Phase 11 統合メモは継続保持。`
+- **status**: `idle`
+- **orchestration_mode**: `none`（`hybrid` / `standalone` / `none`）
+- **lead_model**: `none`（`hybrid` 時の上位モデル名。例: `models/gemini-4-neon`）
+- **active_change_doc**: `none`
+- **current_phase**: `none`
+- **next_phase**: `none`
+- **recommended_next_model**: `none`
+- **recommendation_reason**: `CHANGE-v2.6（REQ-189〜REQ-193）完了（2027-01-02 Phase 10 検収 Pass［commit 5ef7b6d / Run 53278620928・ShokoBan CI 全3ジョブ success・28/28 全 Pass・全 PNG 実目視確認済］→ Phase 11 原本仕様書統合・アーカイブ・HYBRID_WORKFLOW_LOG 記録完了・193/193 要件 100.0% 達成）。`
+- **task_summary**: `none`
+- **target_ssot_docs**: `[]`
+- **visual_ci_evidence**: `{ "commitSha": "5ef7b6dbc9a787aeaf7f726de62e90a89033a13c", "runId": "53278620928", "workflow": "ShokoBan CI (unified)", "jobs": { "verify": "success", "visual-verify": "success", "deploy-pages": "success" }, "expectedTotal": 28, "executed": 28, "passed": 28, "failed": 0, "skipped": 0, "unexecuted": 0, "allPassed": true, "aggregateViolations": { "maxOverflow": 0, "clipped": 0, "overlap": 0, "undersized": 0, "axeCritical": 0, "axeSerious": 0, "axeModerate": 0, "pseudonymLeak": 0, "consoleErrors": 0, "pageErrors": 0, "httpErrors": 0, "brokenImages": 0 }, "aiVisualInspection": "28/28 全画面実 PNG 目視確認済（崩れ 0 件・Phase 10 Pass）" }`
+- **remand_history**: `[]`
+- **remand_notes**: `none`
 
 ---
 

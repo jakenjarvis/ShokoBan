@@ -20,10 +20,10 @@
 | **F. チャット差分・時系列・監査・期限・人物別・組織図・主張/ノード** | 29 | 29 | 0 | 100.0% |
 | **G. 契約・取引・通帳検算・法定計算・Excel/PDF 出力** | 5 | 5 | 0 | 100.0% |
 | **H. e-Gov 法令検索・事件類型ガイド・BYO-AI 7 大モード・対話型AI相談＆MCPツール** | 24 | 24 | 0 | 100.0% |
-| **I. 提出 PDF 二層処理・mints ZIP・全国裁判所・書面/e内容証明・限定共有** | 12 | 12 | 0 | 100.0% |
-| **J. UI/UX・デザインシステム・44px・進捗バー・PWA・ガイド・認証UX・横断管理・初期計画補完** | 57 | 57 | 0 | 100.0% |
-| **K. 3 抽象層実稼働接続・Firestore 規則・ドキュメント・CI・品質検証** | 11 | 11 | 0 | 100.0% |
-| **合計** | **188** | **188** | **0** | **100.0%** |
+| **I. 提出 PDF 二層処理・mints ZIP・全国裁判所・書面/e内容証明・限定共有** | 13 | 13 | 0 | 100.0% |
+| **J. UI/UX・デザインシステム・44px・進捗バー・PWA・ガイド・認証UX・横断管理・初期計画補完** | 59 | 59 | 0 | 100.0% |
+| **K. 3 抽象層実稼働接続・Firestore 規則・ドキュメント・CI・品質検証** | 13 | 13 | 0 | 100.0% |
+| **合計** | **193** | **193** | **0** | **100.0%** |
 
 ---
 
@@ -309,6 +309,8 @@
   - 根拠: `src/domain/legal/japanCourtsCatalog.ts`（e-Gov 法令 API v2 `322AC0000000063` 別表・`courts.go.jp` 突合済の全国705庁完全カタログ＋旧字/通称検索キーワード両対応）, `src/domain/legal/disputeProcedureGuideEngine.ts` (`D-22 Rev.2` `searchCourts`・`resolveCourtSelection`・`verifyNationalCourtCatalogIntegrity`), `src/components/OutputAndShareView.tsx`（種別/都道府県/市区町村検索・手入力補正維持）, `src/domain/legal/__tests__/disputeProcedureGuideEngine.test.ts`（47都道府県別法定簡裁数・実在/廃止庁検証含む23件通過）
 - [x] **REQ-102** e内容証明（日本郵便 電子内容証明サービス）の完全独立モード対応（書面内容証明 20字×26行と独立したタブ＆事案 E2EE 永続下書き、5 枚上限・余白 1.5cm/7cm・10.5〜145pt・A4縦横・差出人/受取人検証・図表/禁止文字検知・`.docx` 直接書出・公式提出前チェックリスト）
   - 根拠: `src/domain/output/certifiedMailFormatter.ts` (`D-24 Rev.2` 5枚上限・1.5cm/7cm余白・10.5〜145pt・`LINE_HEIGHT_RATIO=1.4`・図表/`<object>`/`<iframe>`/JIS外文字検知), `src/adapters/export/eCertifiedMailDocxAdapter.ts` (`B-15` OOXML `.docx` 生成・全角「ＭＳ 明朝」指定・制御文字除去・寸法検証・`EXTERNAL_IO_ERROR`変換), `src/orchestrators/submissionAndShareOrchestrator.ts` (`O-06 Rev.2` `exportECertifiedMailDocx` 仮名化適用・`details`付規格違反拒否), `src/components/OutputAndShareView.tsx`（書面と独立した e内容証明タブ・永続下書き・タブ内仮名出力切替・制御textarea同期・`maskText`保護）, `src/adapters/export/__tests__/b15ECertifiedMailDocxAdapter.test.ts`・`src/domain/output/__tests__/certifiedMailFormatter.test.ts`・`src/orchestrators/__tests__/submissionAndShareOrchestrator.test.ts` 全通過
+- [x] **REQ-191** 画面・本番オフライン PDF 出力・自動テストの日本語フォント完全統一（Google Fonts 公式 `BIZ UDPGothic` SIL OFL 1.1・`public/fonts/BIZUDPGothic-Regular.ttf` 同梱・旧 `public/fonts/unifont_jp.ttf` およびテスト内 OS 固有パス参照の完全廃止）
+  - 根拠: `public/fonts/BIZUDPGothic-Regular.ttf`, `public/fonts/OFL-BIZ-UDPGothic.txt`, `index.html`, `src/index.css`, `src/adapters/export/courtPdfExportAdapter.contract.ts` (`B-10 Rev.2` `BIZ_UDP_GOTHIC_PUBLIC_FONT_URL` / `BIZ_UDP_GOTHIC_FONT_FAMILY`), `src/adapters/export/courtPdfExportAdapter.ts`, `src/adapters/export/__tests__/courtPdfExportAdapter.test.ts`（ローカル＆GitHub Actions `ubuntu-latest` 全通過・Phase 10 検収済）
 
 ---
 
@@ -429,6 +431,10 @@
   - 根拠: `src/components/primitives/{UiCommandBar,UiDropdownMenu,UiFeedbackPrimitives}.tsx` (`U-20`/`U-18`/`U-25`), `src/components/AppShell.tsx`, `src/components/NodeGraphView.tsx`, `src/components/pure/{CanvasDualFilterBar,TimelinePerspectiveView,ActorRelationPerspectiveView,ClaimsMatrixPerspectiveView,UnifiedInteractiveCanvasViewport}.tsx`（Phase 10 検収済）
 - [x] **REQ-187** HTML カード（`UiSurfaceCard`/`UiListRow`/`U-04`/`U-15`）および SVG 全図表（`UiSvgClippedText` `<clipPath>`＋実幅省略＋`<title>` 全文：時系列・組織図・相関図・エゴネットワーク・複数エッジ）の 60 文字超無空白タイトル右側 はみ出しゼロ保証
   - 根拠: `src/components/primitives/{UiSurfaceCard,UiBadgeAndSvgText}.tsx` (`U-26`/`U-27`), `src/components/pure/{CanvasNodeCardAndOnNodeMenu,MultiEdgeSvgLayer,TimelinePerspectiveView,ActorRelationPerspectiveView,HumanFirstEntityTitle}.tsx`（Phase 10 検収済）
+- [x] **REQ-189** 未解錠状態での外観テーマ（ライト／ダーク・約 5 秒緩やかフェード）＆ 3 段階文字サイズ（`14 / 16 / 19px`）即時反映・非機密 2 項目端末ローカル保持・新規金庫作成時初期値引継・既存金庫解錠時暗号化設定優先整合
+  - 根拠: `src/domain/config/vaultConfigPolicy.ts` (`D-30 Rev.6` `validateNonSensitiveDisplayPreferences`), `src/adapters/storage/browserDisplayPreferenceStore.ts` (`B-17 Rev.1` `shokoban.display_prefs.v1` 非機密 2 項目限定), `src/store/slices/{useSyncSlice,useSessionSlice}.ts`, `src/App.tsx`, `src/components/pure/StandaloneTopBar.tsx` (`U-28`), `src/components/{LandingPage,HelpPage,VaultGateScreen,ShareGuestViewer}.tsx`, `src/adapters/storage/__tests__/browserDisplayPreferenceStore.test.ts`（Phase 10 検収済）
+- [x] **REQ-190** モバイル狭幅（`375×812`・`19px`）を含む全独立 4 画面・統合シェルの横はみ出し `0px`・44px タップ領域・固定ヘッダー占有率 `<= 15%`・関係マップノードカード幅保護・モバイル通知ドック折り返し＆非重複保証
+  - 根拠: `src/components/pure/StandaloneTopBar.tsx` (`U-28 Rev.1`), `src/components/pure/CanvasNodeCardAndOnNodeMenu.tsx` (`U-04` 外側 `max-w-full` 除去), `src/components/primitives/UiGlobalMessageDock.tsx` (`U-23` `flex-wrap`＋`min-w-[160px]`), `src/components/{AppShell,LandingPage,HelpPage,VaultGateScreen,ShareGuestViewer}.tsx`, `src/components/pure/__tests__/StandaloneTopBar.test.tsx`, `src/components/__tests__/v26PreUnlockAndStandaloneWiring.test.tsx`（実ブラウザ 28/28 Pass・`maxOverflow=0`/`clipped=0`/`overlap=0`/`undersized=0`・Phase 10 検収済）
 
 ---
 
@@ -456,3 +462,7 @@
   - 根拠: `src/components/graph/__tests__/nodeGraphViewMappers.test.ts`, `src/components/ui/__tests__/v22UiActionWiringIntegration.test.tsx`, `src/domain/graph/__tests__/{factEvidenceGraphEngine,nodeMultiPerspectiveLayoutEngine}.test.ts`, `src/orchestrators/__tests__/caseAnalysisAndLedgerOrchestrator.test.ts`, `src/components/pure/__tests__/{EntityFullEditorForm,GraphEdgeEditorForm,CanvasNodeCardAndOnNodeMenu,TimelinePerspectiveView,ActorRelationPerspectiveView,ClaimsMatrixPerspectiveView}.test.tsx`（全 114 テストファイル・1,763 テスト 100% 合格・Phase 9 検収済）
 - [x] **REQ-188** 承認済 L1 `[UI/FOUNDATION-ONLY]` 機械禁止 CI 強制（`docs/norms/ENGINEERING_PRINCIPLES.md` ＆ `scripts/check-architecture.mjs`：新設 11 部品＋中核ワークスペース 25 ファイル即時 0 違反ロック、残 17 専門画面のみ明示的移行台帳 `UI_FOUNDATION_STAGE1_ALLOWLIST` 管理、ライブ仮名保護・内部 ID 0 件・既存 180 要件非削除・全 4 自動検証ゲート全緑）
   - 根拠: `docs/norms/ENGINEERING_PRINCIPLES.md`, `scripts/check-architecture.mjs`（`extractJsxOpeningTag` 含む・0 違反・Phase 7 `WB-V25-01` 検出バグ根治済）, `src/components/ui/__tests__/v25SpatialShellMultiSheetAndPrimitives.test.tsx`（全 131 テストファイル・1,959 テスト 100% 合格・Phase 10 全 55 行検収済）
+- [x] **REQ-192** 実ブラウザ視覚・アクセシビリティ・品質検証スイート全面拡充 ＆ `docs/TEST_DESIGN.md` 正式仕様化 ＆ 公開 GitHub Pages ギャラリー（100% 合成デモデータ限定・4 カテゴリ全 28 シナリオ・7 大機械品質アサーション＋`@axe-core/playwright`・失敗先頭表示＆違反要素詳細 `schemaVersion: 2` レポート・画像非コミット）
+  - 根拠: `docs/TEST_DESIGN.md` §41, `docs/test-designs/v26-visual-verify-and-defect-remediation.md`, `e2e/visual-verify.e2e.ts`, `e2e/helpers/{qualityMetrics,reportGenerator,syntheticVaultSeed}.ts`, `.github/workflows/ci.yml`（統合 `ShokoBan CI` commit `5ef7b6d` / Run `53278620928` 全 3 ジョブ `success`・28/28 全 Pass・全メトリクス/axe 違反 0 件・AI 実 PNG 目視確認 0 崩れ・全 134 テストファイル / 2,080 テスト合格・Phase 10 検収済）
+- [x] **REQ-193** `README.md` への公開画面イメージギャラリーリンク（`https://jakenjarvis.github.io/ShokoBan/`）および合成デモデータ自動撮影注記の追加
+  - 根拠: `README.md`, `src/components/__tests__/v26PreUnlockAndStandaloneWiring.test.tsx`（リポジトリ内スクリーンショット画像 0 件確認済・Phase 10 検収済）

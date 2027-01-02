@@ -1,7 +1,7 @@
 # CHANGE-v2.6-visual-verify-and-defect-remediation-ux-ui: Phase 0C UX/UI 設計仕様・全 56 コンポーネント影響全数インベントリ・実ブラウザ撮影対象リスト
 
 > **位置づけ**: 本書は承認済機能差分仕様 [`CHANGE-v2.6-visual-verify-and-defect-remediation.md`](./CHANGE-v2.6-visual-verify-and-defect-remediation.md)（`REQ-189〜REQ-193`）に基づく **Phase 0C（UX/UI 設計仕様正本）** である。
-> **ステータス**: `Approved (Phase 0C ユーザー承認済・実装および視覚検証進行中)`
+> **ステータス**: `Merged (L0 凍結 — 2027-01-02 Phase 10 検収 Pass［commit 5ef7b6d / Run 53278620928・28/28 Pass・全 PNG 目視確認済］→ Phase 11 原本仕様書統合完了)`
 > **基準原本（Phase 0A〜10 読取専用・Phase 11 で統合）**: [`docs/UX_UI_SPEC.md`](../UX_UI_SPEC.md)（`v2.2`）・[`docs/SPECIFICATION.md`](../SPECIFICATION.md)（`v2.5`）
 > **作成日**: `2026-12-31`
 

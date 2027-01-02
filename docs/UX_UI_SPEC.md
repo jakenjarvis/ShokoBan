@@ -1,6 +1,6 @@
 # 証拠番（ShokoBan）UX/UI 正本仕様書（全画面「あるべき姿」SSOT）
 
-> **文書バージョン**: `v2.2`（2026-12-30 `CHANGE-v2.5` 原本統合済・`docs/SPECIFICATION.md v2.5` 整合基準）
+> **文書バージョン**: `v2.3`（2027-01-02 `CHANGE-v2.6` 原本統合済・`docs/SPECIFICATION.md v2.6` 整合基準）
 > **位置づけ**: 本書は、証拠番（ShokoBan）の全画面・全コンポーネント・全モーダレス窓・全インタラクションについて、**「あるべき姿（TO-BE / 正規仕様）」** を一字一句の曖昧さなく定義する **UX/UI 正本仕様書（SSOT）** である。
 > **現状実装との区別**: 本書 **§1〜§7 はすべて「あるべき姿（正本仕様）」** を記述する。現時点のコードにおける壊れているボタン・UI レベルダウン・未結線・仕様乖離は、本文へ混入させず **§8（付録：現状実装との乖離・壊れている箇所・レベルダウン監査所見一覧）** へ分離記録する。
 > **編集ガバナンス（[`docs/norms/DOCUMENT_GOVERNANCE.md`](./norms/DOCUMENT_GOVERNANCE.md) `G-05a` 準拠）**:
@@ -60,7 +60,7 @@
 
 ## 2. 未解錠・独立表示画面（4 画面＋ブート UI）のあるべき姿
 
-金庫未解錠時、または独立 URL（`/`・`/help`・`?share=...`）では、`AppShell` を使わず専用のクリーンな単体画面として表示する。すべての画面でライト／ダーク切替と 3 段階フォントサイズが即座に機能すること。
+金庫未解錠時、または独立 URL（`/`・`/help`・`?share=...`）では、`AppShell` を使わず専用のクリーンな単体画面として表示する。すべての独立 4 画面（`LandingPage` / `HelpPage` / `VaultGateScreen` / `ShareGuestViewer`）は共通純粋部品 **`U-28`（`StandaloneTopBar`：`U-17`/`U-18` のみ構成・全必須 Props）** を採用し、未解錠時でもライト／ダーク切替（約 5 秒フェード）と 3 段階文字サイズ（`14 / 16 / 19px`・非機密ローカル保持＋新規金庫作成引継＋既存金庫解錠整合）が即座に機能すること。また、`375×812`・`19px` 条件でも横はみ出し `0px`・全操作 `>= 44×44px`・固定ヘッダー占有率 `<= 15%` を満たし、画面・PDF・テストの日本語書体は **`BIZ UDPGothic`（SIL OFL 1.1・ローカル `/fonts/BIZUDPGothic-Regular.ttf` フォールバック付）** へ統一する。
 
 ### 2.1 `LandingPage`（トップページ・プロダクト紹介）
 - **2 つの表示モード**:
@@ -489,6 +489,9 @@
 | 39 | `U-14` | `src/components/pure/UnifiedInteractiveCanvasViewport.tsx` | パン・ズーム・フィット・操作コントロール統合インタラクティブビューポート | `NodeGraphView.tsx`, `U-07`, `U-08` |
 | 40 | `U-15` | `src/components/pure/HumanFirstEntityTitle.tsx` | 短いタイトル最優先（空時 `'無題の記録'`）・種別ラベル・極小低コントラスト後置 ID 描画（全 5 必須 Props） | `AppShell.tsx`, `NodeGraphView.tsx`, `TimelinePersonOrgView.tsx`, `EvidenceWorkspaceView.tsx`, `PaymentsLedgerView.tsx`, `AiAndLawView.tsx`, `OutputAndShareView.tsx`, `CrossScopeManagementHub.tsx`, `LibrarySettingsGuideView.tsx`, `ShareGuestViewer.tsx`, `BacklinkInspectorPanel.tsx`, `ModelessWindowForms.tsx`, `U-02`, `U-04`, `U-07`, `U-09` |
 | 41 | `U-16` | `src/components/pure/UnifiedTemporalExpressionPicker.tsx` | 統一日時表現（全 10 種・日時×全 9 種混在端点・アンカー検索・自己参照除外・循環/逆転ガード・`evaluateTemporalExpressionPickerValidation`）（全 9 必須 Props） | `U-02`, `ModelessWindowForms.tsx`（全 8 クイック登録フォーム） |
+| 42 | `U-28` | `src/components/pure/StandaloneTopBar.tsx` | 未解錠・独立 4 画面共通の 1 行レスポンシブトップバー（`U-17`/`U-18` のみ構成・全 10 必須 Props・ライト/ダーク 1 クリック切替・3 段階文字サイズ `Aa` ポップオーバー・`375×812`/19px 横溢れ `0px`・全 44px・`<= 15%`） | `LandingPage.tsx`, `HelpPage.tsx`, `VaultGateScreen.tsx`, `ShareGuestViewer.tsx` |
+
+> ※上記 `U-01〜U-16`＋`U-28` に加え、基礎 UI コンポーネント層 `src/components/primitives/` 全 11 カテゴリ（`U-17〜U-27`）を合わせて計 **28 純粋 UI 部品・全 56 UI コンポーネント** 構成。また v2.6 実ブラウザ全 28 画面目視検収の知見として、`U-04`（`CanvasNodeCardAndOnNodeMenu`）外側 `<article>` の `max-w-full` 禁止（幅 0px 変換レイヤー内での幅潰れ防止）および `U-23`（`UiGlobalMessageDock`）展開行 `flex-wrap`＋`min-w-[160px]`＋`AppShell` モバイル展開時上部安全余白（`pt-[124px] md:pt-[72px]` / `pt-[128px] md:pt-[112px]`）を恒久不変条件として管理する。
 
 #### D. 共通 UI ヘルパー（`src/components/ui/*.tsx` — 2 ファイル）
 
@@ -590,3 +593,4 @@
 | `v2.0` | 2026-12-28 | 既存 UI 全域の「あるべき姿（TO-BE）」を完全明文化。未解錠 4 画面＋スケルトン、`AppShell` 全領域（3×3 シェル・ヘッダー 6 メニュー・横断検索・22 画面サイドバー・モバイル・全モーダル）、全 22 統合ビュー、右ドック AI 相談パネル、モーダレス 4 配置基盤＆全 27 種窓・フォーム・作業台、`BacklinkInspectorPanel` の正本仕様を全面拡充。あわせて実コード監査で検出した壊れているボタン・UI レベルダウン・仕様乖離 15 件（`GAP-01〜15`）を §8 付録へ分離記録。 | ユーザー明示指示（既存 UI 全域の「あるべき姿」ドキュメント化） |
 | `v2.1` | 2026-12-29 | `CHANGE-v2.4`（`REQ-175〜REQ-180`）原本統合。§7.1 純粋 UI 部品台帳へ `U-15`（`HumanFirstEntityTitle`）・`U-16`（`UnifiedTemporalExpressionPicker`）を登録（全 16 純粋部品・全 43 コンポーネント）し、`U-06` 必須 `layoutMode`・`U-07` 必須 5 Props・`U-09` 回復 CTA を反映。§8 監査台帳の `GAP-01〜GAP-14` を全件解消済・`GAP-15` を継続追跡へ更新。 | `CHANGE-v2.4` Phase 10 検収 Pass → Phase 11 原本統合 |
 | `v2.2` | 2026-12-30 | `CHANGE-v2.5`（`REQ-181〜REQ-188`・全 55 行インベントリ）原本統合。基礎 UI コンポーネント層 11 カテゴリ（`U-17〜U-27`・計 27 純粋 UI 部品）と `[UI/FOUNDATION-ONLY]` CI 強制、厳密 3 層 9 段階 Z-Index 空間シェル・サイドバー追従 `UiGlobalMessageDock`、Excel/draw.io 型 12 種マルチシート（案 2）＆閉じられる専門 Web ページタブ `UiSheetTabBar`、スリム 1 行 `UiCommandBar`、および HTML/SVG 長文クリップ保護（`UiSvgClippedText`）を正本仕様へ反映。 | `CHANGE-v2.5` Phase 10 検収 Pass → Phase 11 原本統合 |
+| `v2.3` | 2027-01-02 | `CHANGE-v2.6`（`REQ-189〜REQ-193`・全 56 コンポーネントインベントリ・全 28 実ブラウザシナリオ）原本統合。新規純粋部品 `U-28`（`StandaloneTopBar`）登録、未解錠独立 4 画面のテーマ/3 段階文字サイズ即時反映＆非機密ローカル保持、画面/PDF/テスト 3 者 `BIZ UDPGothic` 統一、`375×812`・`19px` 含む全画面横溢れ `0px`・44px・A11y 0 違反・ノードカード幅保護・モバイル `UiGlobalMessageDock` 折り返し＆非重複保証、および統合 CI 実ブラウザ 28/28 Pass＋全画面実 PNG 目視検収実績を反映。 | `CHANGE-v2.6` Phase 10 検収 Pass（commit `5ef7b6d` / Run `53278620928`）→ Phase 11 原本統合 |
