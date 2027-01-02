@@ -7,19 +7,19 @@
 
 ## 現在の実行状態
 
-- **status**: `awaiting_visual_ci`
+- **status**: `awaiting_model_switch`
 - **orchestration_mode**: `hybrid`（`hybrid` / `standalone` / `none`）
 - **lead_model**: `models/gemini-4-neon`（`hybrid` 時の上位モデル名。例: `models/gemini-4-neon`）
 - **active_change_doc**: `docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation.md`
-- **current_phase**: `Phase 9: 自動検証`
-- **next_phase**: `Phase 10: 検収`
+- **current_phase**: `Phase 10: 検収`
+- **next_phase**: `Phase 5: Red`
 - **recommended_next_model**: `models/gemini-4-neon`
-- **recommendation_reason**: `第2回差戻（Phase 4C→5→6→7→8→9）にて、E2E 記録完全性（expectedTotal/executed/skipped/unexecuted計上・ensureDemoSeeded 記録境界内フェイルファスト化）、横断検索ボタン ariaLabel 是正、UiGlobalMessageDock 表示時の非遮蔽余白確保、モバイル19pxブランド名「証拠番」非省略、BIZ UDPGothic SIL OFL 1.1 同梱＆README追記、CHANGE-v2.6 承認ステータス実態化を完了し、ローカル 4 ゲート（format:check / lint / test 134ファイル 2,069件 / build）を全通過。停止ゲート②-V としてユーザー手動 Push と ShokoBan Visual Verify (Pages) 完了を待機中。`
+- **recommendation_reason**: `commit df6c19f の Phase 10 検収にて ShokoBan CI 全緑・単体画面 10/10 全合格・実PNGでモバイル19px「証拠番」非省略および通知ドック非遮蔽（UiCommandBar全表示）を確認。残り原因は極小3点のみ（①AppShell横断検索ボタンの「...」+⌘Kによる label-content-name-mismatch 1件、②syntheticDemoSeed の getByRole('新規作成') がヘッダー自身の aria-label に部分一致した E2E セレクタバグ、③beforeSetup失敗時でも cleanup が走って4件未記録になる E2E 制御）のため、Neon 継続で Phase 5〜9 を実施することを推奨（停止ゲート③）。`
 - **task_summary**: `CHANGE-v2.6（REQ-189〜REQ-193）: 未解錠テーマ/文字サイズ修正・モバイル横溢れ修正・画面/PDF/テスト BIZ UDPGothic 統一・実ブラウザ視覚品質検証スイート全面拡充・README画面ギャラリー導線`
 - **target_ssot_docs**: `["docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation.md", "docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation-ux-ui.md", "docs/SPECIFICATION.md", "docs/UX_UI_SPEC.md", "docs/TEST_DESIGN.md", "docs/REQUIREMENTS_CHECKLIST.md", "README.md"]`
-- **visual_ci_evidence**: `{ "commitSha": "27304fb966", "runId": "52950567211", "ciRunId": "52950567259", "ciConclusion": "success", "expectedTotal": 28, "executed": 11, "passed": 10, "failed": 1, "unexecuted": 17, "pngsConfirmedByAi": ["standalone-landing-mobile-dark-lg.png", "workspace-empty-graph-pc-light.png"], "nextPushPending": true }`
-- **remand_history**: `["#1 (commit 9e7a6a4 / run 52947788523): Phase 10 NG 6件（serial中止・axe実欠陥5件・19px視認性）→ Phase 5〜9 是正済（commit 27304fb で standalone 10/10 達成）", "#2 (commit 27304fb / run 52950567211): Phase 10 NG 4件（E2E ensureDemoSeeded 記録境界外＆unexecuted未計上・横断検索 axe serious 1件・UiGlobalMessageDock による UiCommandBar 遮蔽・19px「証…」省略）→ Phase 4C→5〜9 是正完了・停止ゲート②-V 待機中"]`
-- **remand_notes**: `第2回差戻是正完了（Phase 9 ローカル 4 ゲート全通過・停止ゲート②-V 待機中）。Phase 11 統合時メモ: docs/SPECIFICATION.md・docs/REQUIREMENTS_CHECKLIST.md の旧10フェーズ見出しを16フェーズへ更新、REQ-189〜193 登記、docs/UX_UI_SPEC.md のバージョン・実コンポーネント台帳分母を統一統合する。`
+- **visual_ci_evidence**: `{ "commitSha": "df6c19f923", "runId": "53237787335", "ciRunId": "53237787316", "ciConclusion": "success", "expectedTotal": 28, "executed": 24, "passed": 10, "failed": 14, "skipped": 0, "unexecuted": 4, "pngsConfirmedByAi": ["standalone-landing-mobile-dark-lg.png (19px 証拠番完全表示OK)", "workspace-empty-graph-pc-light.png (通知ドックとUiCommandBar非重なりOK)"] }`
+- **remand_history**: `["#1 (commit 9e7a6a4 / run 52947788523): Phase 10 NG 6件→是正済", "#2 (commit 27304fb / run 52950567211): Phase 10 NG 4件→是正済（df6c19f で 19pxブランド非省略・通知ドック非遮蔽・E2Eステップ名診断＆unexecuted計上を達成）", "#3 (commit df6c19f / run 53237787335): Phase 10 NG 3件（横断検索ボタンの...＋⌘KによるariaLabel不一致・E2E新規作成ボタン部分一致・beforeSetup失敗時cleanupハング）→ 停止ゲート③待機中"]`
+- **remand_notes**: `第3回差戻（commit df6c19f → Phase 5: Red → Phase 6: Green）: (1) AppShell.tsx:1756 横断検索ボタン（.max-w-md）の不要な ariaLabel 上書きを廃止し <kbd aria-hidden="true">⌘K</kbd> とすることで可視テキストと完全一致化（label-content-name-mismatch 根絶）; (2) e2e/helpers/syntheticDemoSeed.ts の create-case ステップで exact: true（サイドバーの直接「新規作成」ボタン押下）へ修正しヘッダー自身の aria-label 誤一致を解消; (3) e2e/visual-smoke.e2e.ts の runVisualCaptureCase で setup 成功時のみ cleanup を実行（または Escape＋短タイムアウト）し、失敗時でも 28/28 全件が必ず manifest.json へ記録されるよう修正。Phase 11 統合メモは継続保持。`
 
 ---
 
@@ -36,7 +36,7 @@
    - **停止①（Phase 4C UX/UI 検証テスト＆チェックリスト設計完了 → Phase 5 開始前・`hybrid` 時必須）**: 本ファイルを `status: awaiting_model_switch` に更新し、作業難易度・リスク・5 大破綻パターンと変更規模（5 ファイル以上・約 300 行以上の標準実装は `Helium` 推奨／小規模修正や暗号・`firestore.rules`・高難度横断改修は `Neon` 継続推奨）を明示して必ず一旦停止する。
    - **任意停止（Phase 6 Green 完了 → Phase 7 White-Box Falsification 開始前・`hybrid` 高リスク案件時）**: `Phase 6` を軽量モデルが実装し、高リスク領域（暗号・認証・`firestore.rules`・大規模 UI 配線・複雑な状態遷移）に該当する場合は、実装者（Helium）と攻撃者（Neon）を分離するため `lead_model` 切替を推奨停止できる。
    - **任意停止（Phase 2 Fail → Phase 3 開始前・`hybrid` 時）**: Phase 3 が大量の定型文書同期のみである場合は任意で切替提案可（Helium 実施後は `Phase 2 再監査` 前に `lead_model` 復帰のため一旦停止する）。
-   - **停止②-V（Phase 9 ローカル自動検証完了 → GitHub Push ＆ Visual Verify 待機・UI/UX 変更時は全モード必須）**: AI Studio 作業コンテナからは実ブラウザ撮影および `git push` ができないため、UI/UX 変更を含むタスクではローカル 4 ゲート通過時点で本ファイルを `status: awaiting_visual_ci`（`next_phase: Phase 10`）へ更新して **必ず一旦停止し、ユーザーに AI Studio の GitHub 連携から Push を依頼する**（コミットメッセージ提示は不要）。`ShokoBan Visual Verify (Pages)` 完了通知後、AI は `https://jakenjarvis.github.io/ShokoBan/latest/manifest.json` と対象 PNG を直接取得して `Phase 10` へ進む（※UI/UX 影響ゼロの純粋バックエンド変更のみ省略可。`hybrid` かつ軽量実行中なら停止②-V と停止②の `lead_model` 切替案内を同時提示してよい）。
+   - **停止②-V（Phase 9 ローカル自動検証完了 → GitHub Push ＆ 統合 CI 実画面確認待機・UI/UX 変更時は全モード必須）**: AI Studio 作業コンテナからは実ブラウザ撮影および `git push` ができないため、UI/UX 変更を含むタスクではローカル 4 ゲート通過時点で本ファイルを `status: awaiting_visual_ci`（`next_phase: Phase 10`）へ更新して **必ず一旦停止し、ユーザーに AI Studio の GitHub 連携から Push を依頼する**（コミットメッセージ提示は不要）。統合 `ShokoBan CI`（`verify` → `visual-verify` → `deploy-pages`）完了通知後、AI は最新コミット SHA の Run ID・全ジョブ `conclusion`・`https://jakenjarvis.github.io/ShokoBan/latest/manifest.json`（`expectedTotal === passed`・`failed === 0`・`unexecuted === 0`）と対象 PNG を直接取得して `Phase 10` へ進む（※UI/UX 影響ゼロの純粋バックエンド変更のみ省略可。`hybrid` かつ軽量実行中なら停止②-V と停止②の `lead_model` 切替案内を同時提示してよい）。
    - **停止②（Phase 9 自動検証完了 → Phase 10 検収前・`hybrid` かつ軽量モデル実行中のみ必須）**: 現在モデルが `lead_model`（Neon/Carbon）でない場合、本ファイルを `status: awaiting_model_switch` に更新し、`lead_model` への切り替えを案内して必ず一旦停止する（※すでに `lead_model` で実行中かつ停止②-V 完了済みなら停止せず独立した `Phase 10` へ進む）。
    - **停止③（Phase 10 検収 NG または軽量モデル実行中の上流差戻時・必須）**: 問題種別ごとの手戻りルール（`TDD_AND_INTERFACE_DESIGN.md §2.2`）に従い、差戻先フェーズ・NG 指摘・推奨モデルと理由を本ファイルへ記録し、モデル切替タイミングとして必ず一旦停止する。
 3. **誤モデル防護（Compaction 復帰時）**:

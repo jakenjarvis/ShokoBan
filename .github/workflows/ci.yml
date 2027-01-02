@@ -5,17 +5,126 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
+    name: Quality Gates & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
-      - run: npm install --legacy-peer-deps --no-audit --no-fund
-      - run: npm run format:check
-      - run: npm run lint
-      - run: npm run test
-      - run: npm run build
+          node-version: '24'
+          cache: 'npm'
+
+      # --legacy-peer-deps is required solely because root pins esbuild@^0.25.0
+      # while vite@8 declares peerOptional esbuild@"^0.27.0 || ^0.28.0".
+      - name: Install dependencies (lockfile-deterministic)
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Check formatting
+        run: npm run format:check
+
+      - name: Run type, lint, rules, and architecture checks
+        run: npm run lint
+
+      - name: Run unit & contract test suite
+        run: npm run test
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Upload built dist artifact for visual verification
+        uses: actions/upload-artifact@v7
+        with:
+          name: dist-bundle
+          path: dist
+          retention-days: 1
+          if-no-files-found: error
+
+  visual-verify:
+    name: Visual & Accessibility Verify (Playwright)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      pages_artifact_uploaded: ${{ steps.upload-pages.outcome }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: 'npm'
+
+      - name: Install dependencies (lockfile-deterministic)
+        run: npm ci --legacy-peer-deps --no-audit --no-fund
+
+      - name: Download built dist artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: dist-bundle
+          path: dist
+
+      # Per official Playwright CI guidance, do not cache browser binaries because
+      # OS apt dependencies still require installation and CDN download time is comparable.
+      - name: Install Playwright Chromium and OS dependencies
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright visual smoke & quality verification
+        env:
+          VISUAL_PAGES_BASE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}
+        run: |
+          rm -rf visual-site
+          npm run test:e2e:visual
+
+      - name: Check visual report output
+        id: check-visual-site
+        if: ${{ !cancelled() }}
+        run: |
+          if [ -f "visual-site/index.html" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload GitHub Pages artifact (main / dispatch only, even on visual failure)
+        id: upload-pages
+        if: ${{ github.event_name != 'pull_request' && !cancelled() && steps.check-visual-site.outputs.exists == 'true' }}
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: visual-site
+
+  deploy-pages:
+    name: Deploy Visual Report (GitHub Pages)
+    needs: visual-verify
+    if: ${{ github.event_name != 'pull_request' && !cancelled() && (needs.visual-verify.result == 'success' || needs.visual-verify.result == 'failure') && needs.visual-verify.outputs.pages_artifact_uploaded == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy visual report to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

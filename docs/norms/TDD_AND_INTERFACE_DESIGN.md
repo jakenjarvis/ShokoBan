@@ -84,7 +84,7 @@
      │
      ├─【停止ゲート②-V（全モード共通・UI/UX 変更時必須：実ブラウザ視覚検証 Push ＆ CI 完了待機）】
      │   docs/WORKFLOW_STATE.md を awaiting_visual_ci へ更新し、ユーザーの手動 Push（コミットメッセージ提示不要）を依頼して一旦停止。
-     │   CI（ShokoBan Visual Verify (Pages)）完了後、GitHub Pages の latest/manifest.json ＆ PNG を取得して次へ進む
+     │   統合 CI（ShokoBan CI: verify → visual-verify → deploy-pages）完了後、Run 結果と GitHub Pages の latest/manifest.json ＆ PNG を直接取得して次へ進む
      ├─【ハイブリッド停止②（hybrid かつ軽量モデル実行中のみ必須）】
      │   docs/WORKFLOW_STATE.md を awaiting_model_switch へ更新し、Phase 10 検収のため lead_model 切替を案内して一旦停止
      ▼
@@ -382,7 +382,7 @@ npm run build                # Phase 9-3: 本番 PWA ビルド検証
 
 - **停止ゲート②-V（全モード共通・UI/UX 変更時必須：実ブラウザ視覚検証 Push ＆ CI 完了待機）**:
   - `Phase 0C` で UI/UX 影響ありとされたタスクは、`Phase 9` の全ローカル検証通過後に `docs/WORKFLOW_STATE.md` を `status: awaiting_visual_ci`（`next_phase: Phase 10`）へ更新し、**必ず一旦停止** してユーザーに AI Studio の GitHub 連携 UI から手動 Push を依頼する（※AI Studio 側でコミットメッセージは自動入力されるため、推奨コミットメッセージの提示は不要。また、スクリーンショット画像はリポジトリへ一切コミットしない）。
-  - ユーザーの Push 完了報告後、`ShokoBan Visual Verify (Pages)` ワークフローの完了を確認し、GitHub Pages（`https://jakenjarvis.github.io/ShokoBan/latest/manifest.json`）から最新 `commit` SHA・DOM 実測メトリクスおよび対象 PNG スクリーンショットを取得して `Phase 10（検収）` へ進む（UI/UX 影響が一切ない純粋バックエンド変更のみ、根拠を明記して省略可）。
+  - ユーザーの Push 完了報告後、統合 `ShokoBan CI`（`verify` → `visual-verify` → `deploy-pages`）の Run 完了および全ジョブ `conclusion` を直接確認し、GitHub Pages（`https://jakenjarvis.github.io/ShokoBan/latest/manifest.json`）から最新 `commit` SHA・DOM 実測メトリクス（`expectedTotal === passed` / `failed === 0` / `unexecuted === 0`）および対象 PNG スクリーンショットを取得して `Phase 10（検収）` へ進む（UI/UX 影響が一切ない純粋バックエンド変更のみ、根拠を明記して省略可）。
 - **ハイブリッド停止②（必須）**: `docs/WORKFLOW_STATE.md` が `orchestration_mode: hybrid` かつ現在モデルが `lead_model`（Neon / Carbon）でない場合、Phase 9 全通過（および停止ゲート②-V の Push 依頼案内と同時、または CI 完了後の検収開始前）に `docs/WORKFLOW_STATE.md` を `status: awaiting_model_switch`（`next_phase: Phase 10`）へ更新し、検収のため `lead_model` へのモデル切替を案内して **必ず一旦停止** する（すでに `lead_model` で実行中の場合はモデル切替停止なしで独立した `Phase 10` へ進む）。
 
 ---
@@ -441,7 +441,7 @@ AI Studio の継続チャット環境では内部 Compaction が非明示に発�
    - **停止①（Phase 4C 完了 → Phase 5 開始前・`hybrid` 時必須）**: 作業難易度・リスク・変更規模の損益分岐および 5 大破綻パターンに基づき、`Phase 5〜9` の推奨モデルと理由を提示して必ず一旦停止。
    - **任意停止（Phase 6 完了 → Phase 7 開始前・`hybrid` かつ軽量モデル実装・高リスク案件時）**: 暗号・認証・`firestore.rules`・大規模 UI 配線・複雑な状態遷移では、`Phase 7（White-Box Falsification）` の敵対的攻撃を `lead_model` で実施する切替を提案可能。
    - **任意停止（Phase 2 Fail → Phase 3 開始前・`hybrid` 時）**: Phase 3 が大量の定型文書同期のみなら任意で切替提案可（Helium 実施後は `Phase 2 再監査` 前に `lead_model` 復帰のため一旦停止する）。
-   - **停止ゲート②-V（Phase 9 自動検証完了 → 手動 Push ＆ CI 実画面確認待機・UI/UX 変更時は全モード共通必須）**: `docs/WORKFLOW_STATE.md` を `status: awaiting_visual_ci` へ更新し、ユーザーに Push（コミットメッセージ提示不要）を依頼して一旦停止。`ShokoBan Visual Verify (Pages)` 完了後、GitHub Pages の `latest/manifest.json` ＆ PNG を確認してから `Phase 10` へ進む。
+   - **停止ゲート②-V（Phase 9 自動検証完了 → 手動 Push ＆ CI 実画面確認待機・UI/UX 変更時は全モード共通必須）**: `docs/WORKFLOW_STATE.md` を `status: awaiting_visual_ci` へ更新し、ユーザーに Push（コミットメッセージ提示不要）を依頼して一旦停止。統合 `ShokoBan CI`（`verify` → `visual-verify` → `deploy-pages`）完了後、Run 結果と GitHub Pages の `latest/manifest.json` ＆ PNG を直接確認してから `Phase 10` へ進む。
    - **停止②（Phase 9 自動検証完了 → Phase 10 検収前・`hybrid` かつ軽量モデル実行中のみ必須）**: `lead_model` への復帰を案内して必ず一旦停止。
    - **停止③（Phase 10 検収 NG または軽量モデル実行中の上流差戻時・`hybrid` 時必須）**: 差戻先フェーズ・理由・推奨モデルを `WORKFLOW_STATE.md` へ記録して必ず一旦停止。
 3. **誤モデル進行ガード**:
@@ -512,13 +512,13 @@ AI がヒアリング・仕様策定・IF 設計・監査・テスト・実装�
 | **Phase 3: IFリファクタリング** | [IF監査・リファクタリング規範](./IF_REFACTORING_GUIDE.md), [責務分割・責務割当規範](./RESPONSIBILITY_ALLOCATION.md), Phase 2 監査指摘一覧, 全関連 IF 定義書, [アーキテクチャ層マッピング](../ARCHITECTURE_LAYERS.md) |
 | **Phase 4A: Confirmationテスト設計** | [網羅的テストコード生成ガイドライン §2(Step 1〜3)](./TEST_GENERATION_GUIDE.md), [テスト設計書](../TEST_DESIGN.md), Phase 2 最終 Pass 確定済 IF 定義書, [プロダクト・機能正本仕様書](../SPECIFICATION.md), 稼働中 `docs/changes/*.md` |
 | **Phase 4B: Black-Box Falsificationテスト設計** | [網羅的テストコード生成ガイドライン §2(Step 4)・§3](./TEST_GENERATION_GUIDE.md), [テスト設計書](../TEST_DESIGN.md), Phase 2 確定済 IF 定義書, 稼働中 `docs/changes/*.md`, [セキュリティ仕様書](../../security_spec.md) |
-| **Phase 4C: UX/UI検証テスト＆チェックリスト設計** | [網羅的テストコード生成ガイドライン §2(Phase 4C)](./TEST_GENERATION_GUIDE.md), [UX/UI 正本仕様書](../UX_UI_SPEC.md), 稼働中 `docs/changes/*`（UX/UI 設計仕様）, Phase 2 確定済 `U-xx` IF 定義書, [テスト設計書](../TEST_DESIGN.md), [実ブラウザ視覚検証定義](../../.github/workflows/visual-verify.yml), [ワークフロー状態](../WORKFLOW_STATE.md) |
+| **Phase 4C: UX/UI検証テスト＆チェックリスト設計** | [網羅的テストコード生成ガイドライン §2(Phase 4C)](./TEST_GENERATION_GUIDE.md), [UX/UI 正本仕様書](../UX_UI_SPEC.md), 稼働中 `docs/changes/*`（UX/UI 設計仕様）, Phase 2 確定済 `U-xx` IF 定義書, [テスト設計書](../TEST_DESIGN.md), [統合CI・視覚検証定義](../../.github/workflows/ci.yml), [ワークフロー状態](../WORKFLOW_STATE.md) |
 | **Phase 5: Red** | [網羅的テストコード生成ガイドライン §2(Step 5)](./TEST_GENERATION_GUIDE.md), 本書 §2 Phase 5, Phase 2 確定済 IF 定義書, Phase 4A/4B/4C テスト設計書 |
 | **Phase 6: Green** | [設計・開発原則](./ENGINEERING_PRINCIPLES.md), 本書 §2 Phase 6・§2.2, Phase 2 確定済 IF 定義書, 稼働中 UX/UI 設計仕様 ＆ Phase 4C 機械スキャン対象 |
 | **Phase 7: White-Box Falsification** | [網羅的テストコード生成ガイドライン §5](./TEST_GENERATION_GUIDE.md), 本書 §2 Phase 7・§2.2, Phase 2 確定済 IF 定義書, Phase 4C UX/UI チェックリスト, Green 実装コード, [セキュリティ仕様書](../../security_spec.md) |
 | **Phase 8: Refactor** | [設計・開発原則](./ENGINEERING_PRINCIPLES.md), [責務分割・責務割当規範](./RESPONSIBILITY_ALLOCATION.md), 本書 §2 Phase 8・§2.2, Phase 2 確定済 IF 定義書 |
-| **Phase 9: 自動検証** | 本書 §2 Phase 9・§2.2, [CI 多層検証定義](../../.github/workflows/ci.yml), [実ブラウザ視覚検証定義](../../.github/workflows/visual-verify.yml), [ワークフロー状態](../WORKFLOW_STATE.md) |
-| **Phase 10: 検収** | 本書 §2 Phase 10・§2.1・§2.2, [プロダクト・機能正本仕様書](../SPECIFICATION.md), [UX/UI 正本仕様書](../UX_UI_SPEC.md), 稼働中 `docs/changes/*.md`, 全関連 IF 定義書, Phase 4C UX/UI 検収チェックリスト, [テスト設計書](../TEST_DESIGN.md), [実ブラウザ視覚検証定義](../../.github/workflows/visual-verify.yml), [セキュリティ仕様書](../../security_spec.md), [ワークフロー状態](../WORKFLOW_STATE.md) |
+| **Phase 9: 自動検証** | 本書 §2 Phase 9・§2.2, [統合CI・視覚検証定義](../../.github/workflows/ci.yml), [ワークフロー状態](../WORKFLOW_STATE.md) |
+| **Phase 10: 検収** | 本書 §2 Phase 10・§2.1・§2.2, [プロダクト・機能正本仕様書](../SPECIFICATION.md), [UX/UI 正本仕様書](../UX_UI_SPEC.md), 稼働中 `docs/changes/*.md`, 全関連 IF 定義書, Phase 4C UX/UI 検収チェックリスト, [テスト設計書](../TEST_DESIGN.md), [統合CI・視覚検証定義](../../.github/workflows/ci.yml), [セキュリティ仕様書](../../security_spec.md), [ワークフロー状態](../WORKFLOW_STATE.md) |
 | **Phase 11: 原本仕様書統合** | 本書 §2 Phase 11, [プロダクト・機能正本仕様書](../SPECIFICATION.md), [UX/UI 正本仕様書](../UX_UI_SPEC.md), 稼働中 `docs/changes/*.md`, [データフォーマット仕様書](../DATA_FORMAT_SPEC.md), [要件チェックリスト](../REQUIREMENTS_CHECKLIST.md), [ワークフロー状態](../WORKFLOW_STATE.md), [ハイブリッド運用ログ](../reference/HYBRID_WORKFLOW_LOG.md) |
 
 ---
