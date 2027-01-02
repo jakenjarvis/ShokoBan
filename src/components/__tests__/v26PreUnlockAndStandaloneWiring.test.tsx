@@ -710,11 +710,16 @@ describe('CHANGE-v2.6 統合・全5親コンテナ配線・横断機械スキャ
     const topBarSrc = read('src/components/pure/StandaloneTopBar.tsx');
     const readmeSrc = read('README.md');
 
-    // 1. A11Y-V26-02: Global search button (.max-w-md) ariaLabel includes visible text
+    // 1. A11Y-V26-02: Global search button (.max-w-md) avoids overriding ariaLabel so visible label matches accessible name (WCAG 2.5.3), and renders decorative ⌘K via non-focusable <span aria-hidden="true">
     expect(shellSrc).not.toContain('ariaLabel="全11種エンティティを横断検索"');
-    expect(shellSrc).toContain(
-      'ariaLabel="ID・証拠・出来事・金額・人物を横断検索（全11種エンティティ）"',
+    const centerZoneMatch = shellSrc.match(
+      /data-header-zone="center"[\s\S]*?<UiButton([\s\S]*?)<\/UiButton>/,
     );
+    expect(centerZoneMatch).not.toBeNull();
+    const searchBtnBlock = centerZoneMatch?.[1] ?? '';
+    expect(searchBtnBlock).toContain('max-w-md');
+    expect(searchBtnBlock).not.toMatch(/\bariaLabel=/);
+    expect(searchBtnBlock).toMatch(/<span[^>]*aria-hidden="true"[^>]*>[\s\S]*?⌘K[\s\S]*?<\/span>/);
 
     // 2. UI-V26-01: AppShell reserves top padding on main column when UiGlobalMessageDock is visible
     expect(shellSrc).toContain('messageDockOffsetClass');
@@ -735,6 +740,21 @@ describe('CHANGE-v2.6 統合・全5親コンテナ配線・横断機械スキャ
     expect(oflText).toContain('SIL OPEN FONT LICENSE');
     expect(readmeSrc).toContain('BIZ UDPGothic');
     expect(readmeSrc).toContain('SIL OFL 1.1');
+  });
+
+  it('[E2E-SEED-01] syntheticDemoSeed は exact: true で新規作成ボタンを押下し、visual-smoke は setup 成功時のみ cleanup を実行して未記録化を防ぐ', () => {
+    const seedSrc = read('e2e/helpers/syntheticDemoSeed.ts');
+    const e2eSrc = read('e2e/visual-smoke.e2e.ts');
+
+    // 1. create-case must never use partial-match getByRole('button', { name: '新規作成' }) without exact: true
+    expect(seedSrc).not.toContain("getByRole('button', { name: '新規作成' })");
+    expect(seedSrc).toContain("getByRole('button', { name: '新規作成', exact: true })");
+
+    // 2. runVisualCaptureCase must track setupSucceeded so failed beforeSetup/setup never hangs in cleanup
+    expect(e2eSrc).toContain('let setupSucceeded = false;');
+    expect(e2eSrc).toContain('setupSucceeded = true;');
+    expect(e2eSrc).toContain('if (setupSucceeded && params.cleanup)');
+    expect(e2eSrc).toContain("await page.keyboard.press('Escape').catch(() => {})");
   });
 
   // --------------------------------------------------------------------------
@@ -824,5 +844,95 @@ describe('CHANGE-v2.6 統合・全5親コンテナ配線・横断機械スキャ
       }
     }
     expect(mismatches).toEqual([]);
+  });
+
+  // --------------------------------------------------------------------------
+  // Phase 7 White-Box Falsification (3rd Remand — WB-V26-13)
+  // --------------------------------------------------------------------------
+  it('[White-Box Falsification] WB-V26-13: 全 UiButton の静的 label-content-name-mismatch・全 <kbd> の aria-hidden="true"・全 E2E navigateUnifiedView ラベル実在性を機械攻撃検証する', () => {
+    const walkTsx = (dir: string): string[] => {
+      const out: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory() && entry.name !== '__tests__') {
+          out.push(...walkTsx(full));
+        } else if (entry.isFile() && full.endsWith('.tsx')) {
+          out.push(full);
+        }
+      }
+      return out;
+    };
+
+    const buttonMismatches: string[] = [];
+    const exposedKbds: string[] = [];
+    for (const filePath of walkTsx(path.join(process.cwd(), 'src/components'))) {
+      const rel = path.relative(process.cwd(), filePath);
+      const src = fs.readFileSync(filePath, 'utf8');
+
+      // 1. Never place aria-hidden="true" on <kbd> (Biome lint/a11y/noAriaHiddenOnFocusable)
+      for (const kbdMatch of src.matchAll(/<kbd\b([^>]*)>/g)) {
+        if (kbdMatch[1].includes('aria-hidden="true"')) {
+          exposedKbds.push(`${rel}: ${kbdMatch[0]}`);
+        }
+      }
+
+      // 2. Every <UiButton> with static ariaLabel="..." and static visible text (excluding typographic "Aa" glyph) must contain visible text in ariaLabel
+      for (const btnMatch of src.matchAll(/<UiButton\b([\s\S]*?)<\/UiButton>/g)) {
+        const blk = btnMatch[0];
+        const ariaMatch = blk.match(/\bariaLabel="([^"]+)"/);
+        if (!ariaMatch) continue;
+        let depth = 0;
+        let inStr: string | null = null;
+        let openEnd = -1;
+        for (let i = 9; i < blk.length; i++) {
+          const c = blk[i];
+          if (inStr) {
+            if (c === inStr && blk[i - 1] !== '\\') inStr = null;
+            continue;
+          }
+          if (c === '"' || c === "'" || c === '`') {
+            inStr = c;
+            continue;
+          }
+          if (c === '{') depth++;
+          else if (c === '}') depth--;
+          else if (c === '>' && depth === 0) {
+            openEnd = i;
+            break;
+          }
+        }
+        if (openEnd < 0) continue;
+        const visibleText = blk
+          .slice(openEnd + 1, -'</UiButton>'.length)
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (
+          visibleText &&
+          !visibleText.includes('{') &&
+          visibleText !== 'Aa' &&
+          !ariaMatch[1].includes(visibleText)
+        ) {
+          buttonMismatches.push(`${rel}: "${visibleText}" !⊂ "${ariaMatch[1]}"`);
+        }
+      }
+    }
+
+    expect(exposedKbds).toEqual([]);
+    expect(buttonMismatches).toEqual([]);
+
+    // 3. Every navigateUnifiedView(..., '<label>') in e2e/ must exist verbatim in workspaceFlowAndWindowPolicy.ts
+    const policySrc = read('src/domain/config/workspaceFlowAndWindowPolicy.ts');
+    const validLabels = new Set([...policySrc.matchAll(/label:\s*'([^']+)'/g)].map((m) => m[1]));
+    const missingNavLabels: string[] = [];
+    for (const e2eFile of ['e2e/visual-smoke.e2e.ts', 'e2e/helpers/syntheticDemoSeed.ts']) {
+      const e2eSrc = read(e2eFile);
+      for (const m of e2eSrc.matchAll(/navigateUnifiedView\([^,]+,\s*'([^']+)'/g)) {
+        if (!validLabels.has(m[1])) {
+          missingNavLabels.push(`${e2eFile}: ${m[1]}`);
+        }
+      }
+    }
+    expect(missingNavLabels).toEqual([]);
   });
 });

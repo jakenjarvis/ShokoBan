@@ -1762,12 +1762,14 @@ export const AppShell: React.FC<AppShellProps> = ({
                 variant="secondary"
                 size="sm"
                 onClick={() => setSearchOpen(true)}
-                ariaLabel="ID・証拠・出来事・金額・人物を横断検索（全11種エンティティ）"
                 leadingIcon={<Search className="w-3.5 h-3.5 shrink-0 text-slate-400" />}
                 trailingIcon={
-                  <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0">
+                  <span
+                    aria-hidden="true"
+                    className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0"
+                  >
                     ⌘K
-                  </kbd>
+                  </span>
                 }
                 className="hidden md:inline-flex w-full max-w-md justify-between text-slate-500 dark:text-slate-400 font-normal"
               >

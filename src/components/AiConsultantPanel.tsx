@@ -892,7 +892,7 @@ export const AiConsultantPanel: React.FC<AiConsultantPanelProps> = ({
         variant="ghost"
         size="sm"
         leadingIcon={<MessageSquarePlus className="h-4 w-4" />}
-        ariaLabel="新しい相談を開始"
+        ariaLabel="新規相談を開始"
         title="現在の相談をアーカイブして新しい相談を開始"
         onClick={() => void handleStartNewSession()}
       >
@@ -902,7 +902,7 @@ export const AiConsultantPanel: React.FC<AiConsultantPanelProps> = ({
         variant="ghost"
         size="sm"
         leadingIcon={<History className="h-4 w-4" />}
-        ariaLabel="相談ログ一覧を開く"
+        ariaLabel="相談履歴一覧を開く"
         title="全セッションの相談ログを閲覧・検索・出力"
         onClick={() => setLogViewerOpen(true)}
       >

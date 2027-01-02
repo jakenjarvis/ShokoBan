@@ -111,6 +111,7 @@ async function runVisualCaptureCase(params: {
   const image = `${meta.id}.png`;
   const screenshotPath = path.join(LATEST_DIR, image);
 
+  let setupSucceeded = false;
   try {
     if (params.beforeSetup) {
       const pre = await params.beforeSetup(page);
@@ -123,6 +124,7 @@ async function runVisualCaptureCase(params: {
     if (skippedReason === null) {
       await page.setViewportSize(meta.viewport);
       await params.setup(page);
+      setupSucceeded = true;
       await page.waitForTimeout(250);
 
       const evaluation = await collectAndEvaluateQualityMetrics(page, {
@@ -157,7 +159,7 @@ async function runVisualCaptureCase(params: {
         );
       }
 
-      if (params.cleanup) {
+      if (setupSucceeded && params.cleanup) {
         try {
           await params.cleanup(page);
         } catch (cleanErr) {
@@ -165,6 +167,8 @@ async function runVisualCaptureCase(params: {
             `Cleanup failed: ${cleanErr instanceof Error ? cleanErr.message : String(cleanErr)}`,
           );
         }
+      } else if (!setupSucceeded) {
+        await page.keyboard.press('Escape').catch(() => {});
       }
     }
 

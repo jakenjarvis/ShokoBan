@@ -382,7 +382,7 @@ npm run build                # Phase 9-3: 本番 PWA ビルド検証
 
 - **停止ゲート②-V（全モード共通・UI/UX 変更時必須：実ブラウザ視覚検証 Push ＆ CI 完了待機）**:
   - `Phase 0C` で UI/UX 影響ありとされたタスクは、`Phase 9` の全ローカル検証通過後に `docs/WORKFLOW_STATE.md` を `status: awaiting_visual_ci`（`next_phase: Phase 10`）へ更新し、**必ず一旦停止** してユーザーに AI Studio の GitHub 連携 UI から手動 Push を依頼する（※AI Studio 側でコミットメッセージは自動入力されるため、推奨コミットメッセージの提示は不要。また、スクリーンショット画像はリポジトリへ一切コミットしない）。
-  - ユーザーの Push 完了報告後、統合 `ShokoBan CI`（`verify` → `visual-verify` → `deploy-pages`）の Run 完了および全ジョブ `conclusion` を直接確認し、GitHub Pages（`https://jakenjarvis.github.io/ShokoBan/latest/manifest.json`）から最新 `commit` SHA・DOM 実測メトリクス（`expectedTotal === passed` / `failed === 0` / `unexecuted === 0`）および対象 PNG スクリーンショットを取得して `Phase 10（検収）` へ進む（UI/UX 影響が一切ない純粋バックエンド変更のみ、根拠を明記して省略可）。
+  - ユーザーの Push 完了報告後、統合 `ShokoBan CI`（`verify` → `visual-verify` → `deploy-pages`）の Run 完了および全ジョブ／全ステップの `conclusion` を直接確認し、GitHub Pages（`https://jakenjarvis.github.io/ShokoBan/latest/manifest.json`）から最新 `commit` SHA・全ケースの `errors` 明細を含む DOM 実測メトリクス（`expectedTotal === passed` / `failed === 0` / `unexecuted === 0`）および対象 PNG スクリーンショットを取得して `Phase 10（検収）` へ進む。**直接確認していない項目（ステップ標準出力ログ本文や各ケースの `errors` 等）を推測で断定してはならず、また失敗ジョブ・失敗ステップ・失敗/未実行ケースが 1 件でも残る状態を「正常」「正常稼働」等と表現することを絶対禁止とする**（UI/UX 影響が一切ない純粋バックエンド変更のみ、根拠を明記して省略可）。
 - **ハイブリッド停止②（必須）**: `docs/WORKFLOW_STATE.md` が `orchestration_mode: hybrid` かつ現在モデルが `lead_model`（Neon / Carbon）でない場合、Phase 9 全通過（および停止ゲート②-V の Push 依頼案内と同時、または CI 完了後の検収開始前）に `docs/WORKFLOW_STATE.md` を `status: awaiting_model_switch`（`next_phase: Phase 10`）へ更新し、検収のため `lead_model` へのモデル切替を案内して **必ず一旦停止** する（すでに `lead_model` で実行中の場合はモデル切替停止なしで独立した `Phase 10` へ進む）。
 
 ---

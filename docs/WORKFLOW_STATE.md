@@ -7,19 +7,19 @@
 
 ## 現在の実行状態
 
-- **status**: `awaiting_model_switch`
+- **status**: `awaiting_visual_ci`
 - **orchestration_mode**: `hybrid`（`hybrid` / `standalone` / `none`）
 - **lead_model**: `models/gemini-4-neon`（`hybrid` 時の上位モデル名。例: `models/gemini-4-neon`）
 - **active_change_doc**: `docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation.md`
-- **current_phase**: `Phase 10: 検収`
-- **next_phase**: `Phase 5: Red`
+- **current_phase**: `Phase 9: 自動検証`
+- **next_phase**: `Phase 10: 検収`
 - **recommended_next_model**: `models/gemini-4-neon`
-- **recommendation_reason**: `commit df6c19f の Phase 10 検収にて ShokoBan CI 全緑・単体画面 10/10 全合格・実PNGでモバイル19px「証拠番」非省略および通知ドック非遮蔽（UiCommandBar全表示）を確認。残り原因は極小3点のみ（①AppShell横断検索ボタンの「...」+⌘Kによる label-content-name-mismatch 1件、②syntheticDemoSeed の getByRole('新規作成') がヘッダー自身の aria-label に部分一致した E2E セレクタバグ、③beforeSetup失敗時でも cleanup が走って4件未記録になる E2E 制御）のため、Neon 継続で Phase 5〜9 を実施することを推奨（停止ゲート③）。`
+- **recommendation_reason**: `第3回差戻の Phase 5〜9（ローカル4ゲート: format/lint/test 134ファイル 2,071件/build）が全通過。Phase 7 White-Box 攻撃で新規検出した AiConsultantPanel.tsx の label-content-name-mismatch 2件（「新規」「履歴」）も Phase 6 へ差戻し是正済。停止ゲート②-V として GitHub への Push ＆ 統合 ShokoBan CI（verify → visual-verify → deploy-pages）完了待機中。`
 - **task_summary**: `CHANGE-v2.6（REQ-189〜REQ-193）: 未解錠テーマ/文字サイズ修正・モバイル横溢れ修正・画面/PDF/テスト BIZ UDPGothic 統一・実ブラウザ視覚品質検証スイート全面拡充・README画面ギャラリー導線`
 - **target_ssot_docs**: `["docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation.md", "docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation-ux-ui.md", "docs/SPECIFICATION.md", "docs/UX_UI_SPEC.md", "docs/TEST_DESIGN.md", "docs/REQUIREMENTS_CHECKLIST.md", "README.md"]`
-- **visual_ci_evidence**: `{ "commitSha": "df6c19f923", "runId": "53237787335", "ciRunId": "53237787316", "ciConclusion": "success", "expectedTotal": 28, "executed": 24, "passed": 10, "failed": 14, "skipped": 0, "unexecuted": 4, "pngsConfirmedByAi": ["standalone-landing-mobile-dark-lg.png (19px 証拠番完全表示OK)", "workspace-empty-graph-pc-light.png (通知ドックとUiCommandBar非重なりOK)"] }`
-- **remand_history**: `["#1 (commit 9e7a6a4 / run 52947788523): Phase 10 NG 6件→是正済", "#2 (commit 27304fb / run 52950567211): Phase 10 NG 4件→是正済（df6c19f で 19pxブランド非省略・通知ドック非遮蔽・E2Eステップ名診断＆unexecuted計上を達成）", "#3 (commit df6c19f / run 53237787335): Phase 10 NG 3件（横断検索ボタンの...＋⌘KによるariaLabel不一致・E2E新規作成ボタン部分一致・beforeSetup失敗時cleanupハング）→ 停止ゲート③待機中"]`
-- **remand_notes**: `第3回差戻（commit df6c19f → Phase 5: Red → Phase 6: Green）: (1) AppShell.tsx:1756 横断検索ボタン（.max-w-md）の不要な ariaLabel 上書きを廃止し <kbd aria-hidden="true">⌘K</kbd> とすることで可視テキストと完全一致化（label-content-name-mismatch 根絶）; (2) e2e/helpers/syntheticDemoSeed.ts の create-case ステップで exact: true（サイドバーの直接「新規作成」ボタン押下）へ修正しヘッダー自身の aria-label 誤一致を解消; (3) e2e/visual-smoke.e2e.ts の runVisualCaptureCase で setup 成功時のみ cleanup を実行（または Escape＋短タイムアウト）し、失敗時でも 28/28 全件が必ず manifest.json へ記録されるよう修正。Phase 11 統合メモは継続保持。`
+- **visual_ci_evidence**: `{ "pendingPushFor": "remand-3-fix", "lastObservedCommitSha": "ca461e9", "lastObservedRunId": "53241515878", "note": "最新Push後に統合 ShokoBan CI（3ジョブ）および latest/manifest.json（28/28）と実PNGを直接確認する" }`
+- **remand_history**: `["#1 (commit 9e7a6a4 / run 52947788523): Phase 10 NG 6件→是正済", "#2 (commit 27304fb / run 52950567211): Phase 10 NG 4件→是正済", "#3 (commit df6c19f→ca461e9 / run 53241515878): Phase 10 NG 3件＋Phase 7 WB新規検出 AiConsultantPanel A11y 2件→Phase 5〜9 完了・停止ゲート②-V（Push待機中）"]`
+- **remand_notes**: `第3回差戻是正完了（停止ゲート②-V）: (1) AppShell.tsx:1761 横断検索ボタンの ariaLabel 上書き廃止＋装飾 ⌘K を <span aria-hidden="true"> 化（WCAG 2.5.3＆Biome両立）; (2) AiConsultantPanel.tsx:895/905 の「新規」「履歴」ボタン ariaLabel を「新規相談を開始」「相談履歴一覧を開く」へ統一（Phase 7 WB-V26-13 検出分）; (3) e2e/helpers/syntheticDemoSeed.ts の create-case でサイドバー直接ボタン＋exact: true 使用; (4) e2e/visual-smoke.e2e.ts で setupSucceeded 時のみ cleanup 実行＋失敗時 Escape 防御押下。Phase 11 統合メモは継続保持。`
 
 ---
 

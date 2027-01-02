@@ -115,32 +115,51 @@ async function runSeedStep(stepName: string, action: () => Promise<void>): Promi
 export async function seedSyntheticDemoCaseViaUi(page: Page): Promise<void> {
   const stepTimeout = 8_000;
 
-  // 1. Open workspace header dropdown -> create synthetic case
+  // 1. Open create-workspace modal (prefer direct sidebar button to avoid popover backdrop; fallback to header popover with exact: true)
   await runSeedStep('create-case', async () => {
-    const workspaceTrigger = page.locator('[data-header-menu-id="workspace"] button').first();
-    if (await workspaceTrigger.isVisible({ timeout: 2_000 }).catch(() => false)) {
-      await workspaceTrigger.click({ timeout: stepTimeout });
-      await page.waitForTimeout(150);
-      const createCaseBtn = page.getByRole('button', { name: '新規作成' }).first();
-      if (await createCaseBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
-        await createCaseBtn.click({ timeout: stepTimeout });
-        await page.waitForSelector('#create-workspace-title', {
-          state: 'visible',
-          timeout: stepTimeout,
-        });
-        await page.fill('#create-workspace-title', SYNTHETIC_DEMO_DATA.caseTitle, {
-          timeout: stepTimeout,
-        });
-        await page.fill(
-          'textarea[aria-label="概要メモ（任意）"]',
-          SYNTHETIC_DEMO_DATA.caseSummary,
-          { timeout: stepTimeout },
-        );
-        await page.getByRole('button', { name: '作成する' }).click({ timeout: stepTimeout });
-        await page.waitForTimeout(400);
-      } else {
-        await page.keyboard.press('Escape');
+    let modalOpened = false;
+    const sidebarCreateBtn = page
+      .locator('aside[aria-label="左階層サイドバー"]')
+      .getByRole('button', { name: '新規作成', exact: true })
+      .first();
+
+    if (await sidebarCreateBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await sidebarCreateBtn.click({ timeout: stepTimeout });
+      modalOpened = true;
+    } else {
+      const workspaceTrigger = page.locator('[data-header-menu-id="workspace"] button').first();
+      if (await workspaceTrigger.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        await workspaceTrigger.click({ timeout: stepTimeout });
+        await page.waitForTimeout(150);
+        const popoverCreateBtn = page
+          .getByRole('button', { name: '新規作成', exact: true })
+          .first();
+        if (await popoverCreateBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
+          await popoverCreateBtn.click({ timeout: stepTimeout });
+          modalOpened = true;
+        } else {
+          await page.keyboard.press('Escape');
+        }
       }
+    }
+
+    if (modalOpened) {
+      await page.waitForSelector('#create-workspace-title', {
+        state: 'visible',
+        timeout: stepTimeout,
+      });
+      await page.fill('#create-workspace-title', SYNTHETIC_DEMO_DATA.caseTitle, {
+        timeout: stepTimeout,
+      });
+      await page.fill(
+        'textarea[aria-label="概要メモ（任意）"]',
+        SYNTHETIC_DEMO_DATA.caseSummary,
+        { timeout: stepTimeout },
+      );
+      await page.getByRole('button', { name: '作成する', exact: true }).click({
+        timeout: stepTimeout,
+      });
+      await page.waitForTimeout(400);
     }
   });
 
