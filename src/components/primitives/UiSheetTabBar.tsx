@@ -287,12 +287,12 @@ export function UiSheetTabBar({
       aria-label="シートおよびページタブバー"
       data-testid={testId}
       style={{ zIndex: WORKSPACE_LAYER_Z_INDEX.canvasMiddleHud }}
-      className="flex min-h-[44px] w-full shrink-0 items-center gap-1.5 border-t border-slate-200 bg-slate-100/95 px-2 py-0.5 dark:border-slate-800 dark:bg-slate-900/95"
+      className="flex min-h-[44px] w-full shrink-0 items-center gap-1.5 overflow-x-auto border-t border-slate-200 bg-slate-100/95 px-2 py-0.5 dark:border-slate-800 dark:bg-slate-900/95"
     >
       <div
         data-sheet-zone="persistent"
         data-last-sheet-protected={isLastSheetProtected ? 'true' : 'false'}
-        className="flex min-w-0 items-center gap-1 overflow-x-auto"
+        className="flex shrink-0 items-center gap-1"
       >
         {sheets.map((sheet, index) => {
           const isActive = activePageViewId === null && sheet.id === activeSheetId;
@@ -410,10 +410,7 @@ export function UiSheetTabBar({
             aria-hidden="true"
             className="mx-1 h-7 w-px shrink-0 bg-slate-300 dark:bg-slate-600"
           />
-          <div
-            data-sheet-zone="page-tabs"
-            className="flex min-w-0 items-center gap-1 overflow-x-auto"
-          >
+          <div data-sheet-zone="page-tabs" className="flex shrink-0 items-center gap-1">
             {openPageTabs.map((tab, index) => {
               const isActive = activePageViewId === tab.viewId;
               const displayTitle = formatSheetTitle(tab.title);

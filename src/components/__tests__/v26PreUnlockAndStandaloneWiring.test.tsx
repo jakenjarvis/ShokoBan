@@ -935,4 +935,129 @@ describe('CHANGE-v2.6 統合・全5親コンテナ配線・横断機械スキャ
     }
     expect(missingNavLabels).toEqual([]);
   });
+
+  // --------------------------------------------------------------------------
+  // Phase 5 Red (4th Remand — commit e176a6b / Run 53244709570全18件＋実PNG2件是正)
+  // --------------------------------------------------------------------------
+  it('[A11Y-V26-03] UiIconButton/UiDropdownMenu 数値バッジ・サイドバー副題・コントラスト4箇所・年表SVG nested-interactive を機械保証する', () => {
+    const uiBtnSrc = read('src/components/primitives/UiButton.tsx');
+    const uiDropdownSrc = read('src/components/primitives/UiDropdownMenu.tsx');
+    const shellSrc = read('src/components/AppShell.tsx');
+    const aiLawSrc = read('src/components/AiAndLawView.tsx');
+    const outputSrc = read('src/components/OutputAndShareView.tsx');
+    const libSettingsSrc = read('src/components/LibrarySettingsGuideView.tsx');
+    const aiPanelSrc = read('src/components/AiConsultantPanel.tsx');
+    const timelineSrc = read('src/components/pure/TimelinePerspectiveView.tsx');
+
+    // 1. Decorative badgeCount spans in UiIconButton & UiDropdownMenu must carry aria-hidden="true"
+    expect(uiBtnSrc).toMatch(/<span[^>]*data-ui-badge-count="true"[^>]*aria-hidden="true"/);
+    expect(uiDropdownSrc).toMatch(
+      /showBadge\s*\?\s*\(\s*<span[^>]*aria-hidden="true"[^>]*>\s*\{badgeCount\}/,
+    );
+
+    // 2. AppShell sidebar brand subtitle must be aria-hidden="true" so visible label '証拠番' is a substring of ariaLabel '証拠番トップへ戻る'
+    expect(shellSrc).toMatch(
+      /<span[^>]*aria-hidden="true"[^>]*>\s*ゼロ知識E2EE 証拠整理\s*<\/span>/,
+    );
+
+    // 3. Contrast fixes on AiAndLawView, OutputAndShareView, LibrarySettingsGuideView, AiConsultantPanel, TimelinePerspectiveView
+    expect(aiLawSrc).not.toContain("active ? 'text-sky-200 dark:text-slate-800'");
+    expect(outputSrc).not.toContain("active ? 'text-sky-200 dark:text-slate-800'");
+    expect(libSettingsSrc).not.toContain(
+      '<span className="font-mono text-[11px] text-slate-500">\n                上部ヘッダーからもパス入力なしで切替可能',
+    );
+    expect(aiPanelSrc).not.toContain(
+      '<div className="flex items-center justify-between text-[10px] text-slate-400">',
+    );
+    expect(timelineSrc).not.toContain(
+      '<span style={{ color: themeTokens.mutedText }}>\n                    {!zoomRange',
+    );
+
+    // 4. Interactive timeline SVG must not use role="img" (nested-interactive) or role="group" (Biome useSemanticElements), and must carry <title>
+    expect(timelineSrc).not.toMatch(
+      /<svg[\s\S]*?role="(?:img|group)"[\s\S]*?aria-label="スイムレーン＋期間バー時系列タイムライン"/,
+    );
+    expect(timelineSrc).toContain('<title>スイムレーン＋期間バー時系列タイムライン</title>');
+  });
+
+  it('[UI-V26-03 / E2E-DRAWER-01] モバイル検索 hidden 競合解消・左サイドバー事案切替ボタン幅収容・UiSheetTabBar 単一スクロール・モバイルドロワー可視セレクタを保証する', () => {
+    const shellSrc = read('src/components/AppShell.tsx');
+    const uiDropdownSrc = read('src/components/primitives/UiDropdownMenu.tsx');
+    const sheetTabBarSrc = read('src/components/primitives/UiSheetTabBar.tsx');
+    const e2eSrc = read('e2e/visual-smoke.e2e.ts');
+    const seedSrc = read('e2e/helpers/syntheticDemoSeed.ts');
+
+    // 1. Desktop & mobile search triggers in AppShell center zone must wrap visibility classes on plain <div>s (never collide hidden with UiButton's inline-flex)
+    const centerZone =
+      shellSrc.match(/data-header-zone="center"[\s\S]*?data-header-zone="right"/)?.[0] ?? '';
+    expect(centerZone).toContain('className="hidden md:flex w-full max-w-md"');
+    expect(centerZone).toContain('className="md:hidden"');
+    expect(centerZone).not.toContain('hidden md:inline-flex');
+
+    // 2. UiPopoverPanel container must never exceed parent width, and sidebar switcher must constrain width inside w-64
+    expect(uiDropdownSrc).toContain('className="relative inline-flex max-w-full"');
+    expect(shellSrc).toContain('[&>*:first-child]:flex [&>*:first-child]:w-full');
+
+    // 3. UiSheetTabBar must use a single shared horizontal scroll container (no competing overflow-x-auto between persistent & page-tabs)
+    expect(sheetTabBarSrc).not.toMatch(/data-sheet-zone="persistent"[\s\S]{0,160}overflow-x-auto/);
+    expect(sheetTabBarSrc).not.toMatch(/data-sheet-zone="page-tabs"[\s\S]{0,120}overflow-x-auto/);
+    expect(sheetTabBarSrc).toMatch(
+      /aria-label="シートおよびページタブバー"[\s\S]{0,260}overflow-x-auto/,
+    );
+
+    // 4. E2E mobile drawer selectors must target [data-testid="mobile-sidebar-drawer"] so hidden desktop <aside> <nav> is never matched
+    expect(e2eSrc).toContain(
+      '[data-testid="mobile-sidebar-drawer"] nav[aria-label="統合サイドバーナビゲーション"]',
+    );
+    expect(seedSrc).toContain(
+      '[data-testid="mobile-sidebar-drawer"] nav[aria-label="統合サイドバーナビゲーション"]',
+    );
+  });
+
+  // --------------------------------------------------------------------------
+  // Phase 7 White-Box Falsification (4th Remand — WB-V26-14)
+  // --------------------------------------------------------------------------
+  it('[White-Box Falsification] WB-V26-14: 金庫セキュリティ節のダーク未対応 text-slate-500 残存・法令/出力画面のライト低コントラスト text-slate-400・相関図対話SVG role="img" を全数攻撃検証する', () => {
+    // 1. Zero bare text-slate-500 without dark:text- in LibrarySettingsGuideView showVaultSecuritySection
+    const libSrc = read('src/components/LibrarySettingsGuideView.tsx');
+    const secIdx = libSrc.indexOf('showVaultSecuritySection &&');
+    expect(secIdx).toBeGreaterThan(-1);
+    const vaultSec = libSrc.slice(secIdx);
+    const bareDarkSlate500 = [...vaultSec.matchAll(/className="[^"]*text-slate-500[^"]*"/g)]
+      .map((m) => m[0])
+      .filter((cls) => !cls.includes('dark:text-'));
+    expect(bareDarkSlate500).toEqual([]);
+
+    // 2. Zero bare text-slate-400 on text labels in AiAndLawView & OutputAndShareView
+    const bareLightSlate400: string[] = [];
+    for (const rel of [
+      'src/components/AiAndLawView.tsx',
+      'src/components/OutputAndShareView.tsx',
+    ]) {
+      const src = read(rel);
+      for (const m of src.matchAll(/className="[^"]*text-slate-400[^"]*"/g)) {
+        const cls = m[0];
+        if (
+          !cls.includes('dark:text-') &&
+          !cls.includes('placeholder:') &&
+          !cls.includes('w-3') &&
+          !cls.includes('w-4') &&
+          !cls.includes('h-3') &&
+          !cls.includes('h-4')
+        ) {
+          bareLightSlate400.push(`${rel}: ${cls}`);
+        }
+      }
+    }
+    expect(bareLightSlate400).toEqual([]);
+
+    // 3. Zero interactive <svg role="img"|"group"> in ActorRelationPerspectiveView & TimelinePerspectiveView
+    for (const rel of [
+      'src/components/pure/TimelinePerspectiveView.tsx',
+      'src/components/pure/ActorRelationPerspectiveView.tsx',
+    ]) {
+      const src = read(rel);
+      expect(src).not.toMatch(/<svg[\s\S]{0,160}role="(?:img|group)"/);
+    }
+  });
 });

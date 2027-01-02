@@ -822,9 +822,12 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
       },
       setup: async (p) => {
         await p.getByRole('button', { name: 'ナビゲーションメニューを開く' }).first().click();
-        await p.waitForSelector('nav[aria-label="統合サイドバーナビゲーション"]', {
-          state: 'visible',
-        });
+        await p.waitForSelector(
+          '[data-testid="mobile-sidebar-drawer"] nav[aria-label="統合サイドバーナビゲーション"]',
+          {
+            state: 'visible',
+          },
+        );
       },
       cleanup: async (p) => {
         await p.keyboard.press('Escape');

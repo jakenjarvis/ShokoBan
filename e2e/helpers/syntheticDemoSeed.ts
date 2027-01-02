@@ -91,7 +91,9 @@ export async function navigateUnifiedView(page: Page, sidebarLabel: string): Pro
     await mobileMenuBtn.click();
     await page.waitForTimeout(200);
     const drawerBtn = page
-      .locator('nav[aria-label="統合サイドバーナビゲーション"]')
+      .locator(
+        '[data-testid="mobile-sidebar-drawer"] nav[aria-label="統合サイドバーナビゲーション"]',
+      )
       .getByRole('button', { name: sidebarLabel, exact: false })
       .first();
     await drawerBtn.click();

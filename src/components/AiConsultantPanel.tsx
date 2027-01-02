@@ -1060,7 +1060,7 @@ export const AiConsultantPanel: React.FC<AiConsultantPanelProps> = ({
             }}
             onChangeAutoApply={setAutoApplyProposals}
           />
-          <div className="flex items-center justify-between text-[10px] text-slate-400">
+          <div className="flex items-center justify-between text-[10px] text-slate-600 dark:text-slate-400">
             <span className="inline-flex items-center gap-1">
               <ChevronDown className="h-3 w-3" /> Shift+Enter で改行
             </span>

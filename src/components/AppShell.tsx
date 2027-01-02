@@ -991,7 +991,10 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <span className="block text-sm font-bold tracking-tight text-brand dark:text-sky-300 truncate">
                   証拠番
                 </span>
-                <span className="block text-[10px] font-normal text-slate-500 dark:text-slate-400 truncate">
+                <span
+                  aria-hidden="true"
+                  className="block text-[10px] font-normal text-slate-500 dark:text-slate-400 truncate"
+                >
                   ゼロ知識E2EE 証拠整理
                 </span>
               </span>
@@ -1036,122 +1039,124 @@ export const AppShell: React.FC<AppShellProps> = ({
                 className="w-full"
               />
             ) : (
-              <UiPopoverPanel
-                open={workspaceMenuOpen}
-                onOpenChange={(next) => {
-                  setOpenHeaderMenuId(null);
-                  setDisplayMenuOpen(false);
-                  setWorkspaceMenuOpen(next);
-                }}
-                placement="bottom-start"
-                layer="foreground"
-                panelTitle={`ワークスペース切替（${cases.length}件）`}
-                panelWidthClassName="w-64"
-                trigger={
-                  <UiButton
-                    variant="secondary"
-                    size="md"
-                    fullWidth
-                    ariaLabel="ワークスペースを切り替え・管理"
-                    ariaExpanded={workspaceMenuOpen}
-                    title={activeCaseDisplayTitle ?? 'ワークスペース選択'}
-                    onClick={() => {
-                      setOpenHeaderMenuId(null);
-                      setDisplayMenuOpen(false);
-                      setWorkspaceMenuOpen((prev) => !prev);
-                    }}
-                    trailingIcon={
-                      <ChevronDown
-                        className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
-                          workspaceMenuOpen ? 'rotate-180' : ''
-                        }`}
-                      />
-                    }
-                    className="justify-between text-left"
-                  >
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
-                        <FolderKanban className="w-3 h-3 text-brand dark:text-sky-400 shrink-0" />
-                        <span className="truncate">ワークスペース（{cases.length}件）</span>
-                      </span>
-                      <span className="block text-xs font-bold text-slate-900 dark:text-slate-100 truncate mt-0.5">
-                        {activeCaseDisplayTitle ?? '未選択'}
-                      </span>
-                    </span>
-                  </UiButton>
-                }
-              >
-                <div className="space-y-2">
-                  <div className="max-h-56 overflow-y-auto overscroll-contain space-y-1">
-                    {cases.map((c) => {
-                      const selected = c.id === activeCase?.id;
-                      const label = livePseudonymMode ? `事案 [${c.id}]` : c.title;
-                      return (
-                        <UiListRow
-                          key={c.id}
-                          interactive
-                          selected={selected}
-                          onClick={() => {
-                            selectCase(c.id);
-                            setWorkspaceMenuOpen(false);
-                          }}
-                          contentSlot={
-                            <div className="min-w-0">
-                              <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
-                                {label}
-                              </div>
-                            </div>
-                          }
-                          trailingSlot={
-                            selected ? (
-                              <Check className="w-3.5 h-3.5 text-brand dark:text-sky-300" />
-                            ) : undefined
-                          }
-                        />
-                      );
-                    })}
-                  </div>
-                  <div className="border-t border-slate-200 dark:border-slate-800 pt-2 space-y-1.5">
+              <div className="w-full min-w-0 [&>*:first-child]:flex [&>*:first-child]:w-full">
+                <UiPopoverPanel
+                  open={workspaceMenuOpen}
+                  onOpenChange={(next) => {
+                    setOpenHeaderMenuId(null);
+                    setDisplayMenuOpen(false);
+                    setWorkspaceMenuOpen(next);
+                  }}
+                  placement="bottom-start"
+                  layer="foreground"
+                  panelTitle={`ワークスペース切替（${cases.length}件）`}
+                  panelWidthClassName="w-64"
+                  trigger={
                     <UiButton
-                      variant="primary"
-                      size="sm"
+                      variant="secondary"
+                      size="md"
                       fullWidth
-                      leadingIcon={<Plus className="w-3.5 h-3.5" />}
+                      ariaLabel="ワークスペースを切り替え・管理"
+                      ariaExpanded={workspaceMenuOpen}
+                      title={activeCaseDisplayTitle ?? 'ワークスペース選択'}
                       onClick={() => {
-                        setWorkspaceMenuOpen(false);
-                        setNewCaseOpen(true);
+                        setOpenHeaderMenuId(null);
+                        setDisplayMenuOpen(false);
+                        setWorkspaceMenuOpen((prev) => !prev);
                       }}
+                      trailingIcon={
+                        <ChevronDown
+                          className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${
+                            workspaceMenuOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      }
+                      className="min-w-0 max-w-full justify-between overflow-hidden text-left"
                     >
-                      新規ワークスペースを作成
+                      <span className="min-w-0 flex-1">
+                        <span className="flex items-center gap-1 text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                          <FolderKanban className="w-3 h-3 text-brand dark:text-sky-400 shrink-0" />
+                          <span className="truncate">ワークスペース（{cases.length}件）</span>
+                        </span>
+                        <span className="block text-xs font-bold text-slate-900 dark:text-slate-100 truncate mt-0.5">
+                          {activeCaseDisplayTitle ?? '未選択'}
+                        </span>
+                      </span>
                     </UiButton>
-                    <span data-workspace-deepcopy-trigger="sidebar" className="block">
+                  }
+                >
+                  <div className="space-y-2">
+                    <div className="max-h-56 overflow-y-auto overscroll-contain space-y-1">
+                      {cases.map((c) => {
+                        const selected = c.id === activeCase?.id;
+                        const label = livePseudonymMode ? `事案 [${c.id}]` : c.title;
+                        return (
+                          <UiListRow
+                            key={c.id}
+                            interactive
+                            selected={selected}
+                            onClick={() => {
+                              selectCase(c.id);
+                              setWorkspaceMenuOpen(false);
+                            }}
+                            contentSlot={
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold text-slate-900 dark:text-slate-100 truncate">
+                                  {label}
+                                </div>
+                              </div>
+                            }
+                            trailingSlot={
+                              selected ? (
+                                <Check className="w-3.5 h-3.5 text-brand dark:text-sky-300" />
+                              ) : undefined
+                            }
+                          />
+                        );
+                      })}
+                    </div>
+                    <div className="border-t border-slate-200 dark:border-slate-800 pt-2 space-y-1.5">
                       <UiButton
-                        variant="secondary"
+                        variant="primary"
                         size="sm"
                         fullWidth
-                        disabled={!activeCase}
-                        leadingIcon={<Copy className="w-3.5 h-3.5" />}
+                        leadingIcon={<Plus className="w-3.5 h-3.5" />}
                         onClick={() => {
                           setWorkspaceMenuOpen(false);
-                          setMobileDrawerOpen(false);
-                          setDeepCopyOpen(true);
+                          setNewCaseOpen(true);
                         }}
                       >
-                        このワークスペースを完全コピー…
+                        新規ワークスペースを作成
                       </UiButton>
-                    </span>
-                    <UiButton
-                      variant="ghost"
-                      size="sm"
-                      fullWidth
-                      leadingIcon={<Settings className="w-3.5 h-3.5" />}
-                      onClick={() => handleNavClick('workspace-settings')}
-                    >
-                      現在のワークスペース設定を開く
-                    </UiButton>
+                      <span data-workspace-deepcopy-trigger="sidebar" className="block">
+                        <UiButton
+                          variant="secondary"
+                          size="sm"
+                          fullWidth
+                          disabled={!activeCase}
+                          leadingIcon={<Copy className="w-3.5 h-3.5" />}
+                          onClick={() => {
+                            setWorkspaceMenuOpen(false);
+                            setMobileDrawerOpen(false);
+                            setDeepCopyOpen(true);
+                          }}
+                        >
+                          このワークスペースを完全コピー…
+                        </UiButton>
+                      </span>
+                      <UiButton
+                        variant="ghost"
+                        size="sm"
+                        fullWidth
+                        leadingIcon={<Settings className="w-3.5 h-3.5" />}
+                        onClick={() => handleNavClick('workspace-settings')}
+                      >
+                        現在のワークスペース設定を開く
+                      </UiButton>
+                    </div>
                   </div>
-                </div>
-              </UiPopoverPanel>
+                </UiPopoverPanel>
+              </div>
             )}
 
             {!collapsed && (
@@ -1758,31 +1763,34 @@ export const AppShell: React.FC<AppShellProps> = ({
         >
           {isUnlocked && (
             <>
-              <UiButton
-                variant="secondary"
-                size="sm"
-                onClick={() => setSearchOpen(true)}
-                leadingIcon={<Search className="w-3.5 h-3.5 shrink-0 text-slate-400" />}
-                trailingIcon={
-                  <span
-                    aria-hidden="true"
-                    className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0"
-                  >
-                    ⌘K
-                  </span>
-                }
-                className="hidden md:inline-flex w-full max-w-md justify-between text-slate-500 dark:text-slate-400 font-normal"
-              >
-                <span className="truncate">ID・証拠・出来事・金額・人物を横断検索...</span>
-              </UiButton>
-              <UiIconButton
-                variant="secondary"
-                size="sm"
-                onClick={() => setSearchOpen(true)}
-                ariaLabel="横断検索を開く"
-                icon={<Search className="w-4 h-4" />}
-                className="md:hidden"
-              />
+              <div className="hidden md:flex w-full max-w-md">
+                <UiButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setSearchOpen(true)}
+                  leadingIcon={<Search className="w-3.5 h-3.5 shrink-0 text-slate-400" />}
+                  trailingIcon={
+                    <span
+                      aria-hidden="true"
+                      className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0"
+                    >
+                      ⌘K
+                    </span>
+                  }
+                  className="w-full max-w-md justify-between text-slate-500 dark:text-slate-400 font-normal"
+                >
+                  <span className="truncate">ID・証拠・出来事・金額・人物を横断検索...</span>
+                </UiButton>
+              </div>
+              <div className="md:hidden">
+                <UiIconButton
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setSearchOpen(true)}
+                  ariaLabel="横断検索を開く"
+                  icon={<Search className="w-4 h-4" />}
+                />
+              </div>
             </>
           )}
         </div>

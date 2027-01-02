@@ -809,7 +809,7 @@ export const AiAndLawView: React.FC<AiAndLawViewProps> = ({
                 {countText && (
                   <span
                     className={`font-mono text-[10px] tabular-nums ${
-                      active ? 'text-sky-200 dark:text-slate-800' : 'text-slate-400'
+                      active ? 'text-brand dark:text-sky-300' : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     ({countText})
@@ -1258,7 +1258,7 @@ export const AiAndLawView: React.FC<AiAndLawViewProps> = ({
                   </div>
                 </details>
               )}
-              <div className="text-[10px] text-slate-400">
+              <div className="text-[10px] text-slate-600 dark:text-slate-400">
                 {inspectedLawDoc.officialAttribution}
               </div>
             </div>
@@ -1485,7 +1485,9 @@ export const AiAndLawView: React.FC<AiAndLawViewProps> = ({
                       <p className="text-slate-600 dark:text-slate-400 line-clamp-3 whitespace-pre-wrap">
                         {rec.snapshot.paragraphs.join('\n')}
                       </p>
-                      <div className="text-[10px] text-slate-400">{rec.snapshot.attribution}</div>
+                      <div className="text-[10px] text-slate-600 dark:text-slate-400">
+                        {rec.snapshot.attribution}
+                      </div>
                       {rec.aiExplanation && (
                         <div className="p-2 rounded bg-slate-50 dark:bg-slate-950 text-[11px] whitespace-pre-wrap">
                           {maskText(rec.aiExplanation)}

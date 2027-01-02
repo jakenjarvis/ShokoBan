@@ -222,13 +222,13 @@ export function ActorRelationPerspectiveView({
                 autoFitKey={activeSheetKind}
               >
                 <svg
-                  role="img"
                   aria-label="組織図（直交・包含）"
                   width={graphicalLayout.orgChart.svgWidth}
                   height={graphicalLayout.orgChart.svgHeight}
                   viewBox={`0 0 ${graphicalLayout.orgChart.svgWidth} ${graphicalLayout.orgChart.svgHeight}`}
                   className="block"
                 >
+                  <title>組織図（直交・包含）</title>
                   <rect
                     width={graphicalLayout.orgChart.svgWidth}
                     height={graphicalLayout.orgChart.svgHeight}
@@ -387,13 +387,13 @@ export function ActorRelationPerspectiveView({
                 autoFitKey={activeSheetKind}
               >
                 <svg
-                  role="img"
                   aria-label="陣営ソシオグラム"
                   width={graphicalLayout.sociogram.svgWidth}
                   height={graphicalLayout.sociogram.svgHeight}
                   viewBox={`0 0 ${graphicalLayout.sociogram.svgWidth} ${graphicalLayout.sociogram.svgHeight}`}
                   className="block"
                 >
+                  <title>陣営ソシオグラム</title>
                   <rect
                     width={graphicalLayout.sociogram.svgWidth}
                     height={graphicalLayout.sociogram.svgHeight}
@@ -561,13 +561,13 @@ export function ActorRelationPerspectiveView({
                 autoFitKey={`${activeSheetKind}:${viewModel.selectedActorId ?? ''}`}
               >
                 <svg
-                  role="img"
                   aria-label="エゴネットワーク同心円放射図"
                   width={graphicalLayout.egoNetwork.svgWidth}
                   height={graphicalLayout.egoNetwork.svgHeight}
                   viewBox={`0 0 ${graphicalLayout.egoNetwork.svgWidth} ${graphicalLayout.egoNetwork.svgHeight}`}
                   className="block"
                 >
+                  <title>エゴネットワーク同心円放射図</title>
                   <rect
                     width={graphicalLayout.egoNetwork.svgWidth}
                     height={graphicalLayout.egoNetwork.svgHeight}

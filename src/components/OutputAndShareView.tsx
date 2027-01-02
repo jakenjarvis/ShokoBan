@@ -1678,7 +1678,7 @@ export const OutputAndShareView: React.FC<OutputAndShareViewProps> = ({
                 {countText && (
                   <span
                     className={`font-mono text-[10px] tabular-nums ${
-                      active ? 'text-sky-200 dark:text-slate-800' : 'text-slate-400'
+                      active ? 'text-brand dark:text-sky-300' : 'text-slate-600 dark:text-slate-400'
                     }`}
                   >
                     ({countText})
@@ -2394,7 +2394,7 @@ export const OutputAndShareView: React.FC<OutputAndShareViewProps> = ({
                               円前後
                             </div>
                             {c.municipalityKeywords.length > 0 && (
-                              <div className="text-[10px] text-slate-400 truncate">
+                              <div className="text-[10px] text-slate-600 dark:text-slate-400 truncate">
                                 主な管轄キーワード: {c.municipalityKeywords.slice(0, 5).join('・')}
                               </div>
                             )}
@@ -2579,7 +2579,9 @@ export const OutputAndShareView: React.FC<OutputAndShareViewProps> = ({
                       <span className="font-bold text-red-700 dark:text-red-400 mr-1.5">
                         {ex.displayLabel}
                       </span>
-                      <span className="font-mono text-slate-400 mr-1.5">[{ex.evidenceId}]</span>
+                      <span className="font-mono text-slate-600 dark:text-slate-400 mr-1.5">
+                        [{ex.evidenceId}]
+                      </span>
                       <span>{applyOutMask(ex.title)}</span>
                     </div>
                   ))}

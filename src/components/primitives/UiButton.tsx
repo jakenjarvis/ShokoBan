@@ -147,6 +147,7 @@ export function UiIconButton({
       {showBadge ? (
         <span
           data-ui-badge-count="true"
+          aria-hidden="true"
           className="absolute right-0.5 top-0.5 inline-flex min-w-[18px] items-center justify-center rounded bg-brand px-1 py-0.5 text-[10px] font-semibold leading-none text-white dark:bg-indigo-500"
         >
           {badgeCount}

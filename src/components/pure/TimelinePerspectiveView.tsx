@@ -710,13 +710,13 @@ export function TimelinePerspectiveView({
                   overlay={renderSelectedActionMiniBar()}
                 >
                   <svg
-                    role="img"
                     aria-label="スイムレーン＋期間バー時系列タイムライン"
                     width={safeWidth}
                     height={safeHeight}
                     viewBox={`0 0 ${safeWidth} ${safeHeight}`}
                     className="block"
                   >
+                    <title>スイムレーン＋期間バー時系列タイムライン</title>
                     <rect width={safeWidth} height={safeHeight} fill={themeTokens.surfaceBg} />
 
                     {graphicalLayout.swimlanes.map((lane) => (
@@ -1047,7 +1047,7 @@ export function TimelinePerspectiveView({
                     borderColor: themeTokens.surfaceBorder,
                   }}
                 >
-                  <span style={{ color: themeTokens.mutedText }}>
+                  <span className="text-slate-700 dark:text-slate-300">
                     {!zoomRange || (zoomRange.startRatio <= 0.001 && zoomRange.endRatio >= 0.999)
                       ? '表示範囲: 全期間'
                       : `表示範囲: ${Math.round(zoomRange.startRatio * 100)}%〜${Math.round(zoomRange.endRatio * 100)}%`}

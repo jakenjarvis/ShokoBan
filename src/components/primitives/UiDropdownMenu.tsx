@@ -80,7 +80,10 @@ export function UiDropdownMenu({
         trailingIcon={
           <span className="inline-flex items-center gap-1">
             {showBadge ? (
-              <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-indigo-800 dark:bg-indigo-900/70 dark:text-indigo-200">
+              <span
+                aria-hidden="true"
+                className="rounded bg-indigo-100 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-indigo-800 dark:bg-indigo-900/70 dark:text-indigo-200"
+              >
                 {badgeCount}
               </span>
             ) : null}
@@ -211,7 +214,7 @@ export function UiPopoverPanel({
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: container captures Escape key bubbling from interactive popover children
-    <div className="relative inline-flex" onKeyDown={handleKeyDown}>
+    <div className="relative inline-flex max-w-full" onKeyDown={handleKeyDown}>
       {trigger}
       {open ? (
         <>

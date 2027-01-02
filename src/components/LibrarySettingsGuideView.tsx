@@ -3690,7 +3690,7 @@ export const LibrarySettingsGuideView: React.FC<LibrarySettingsGuideViewProps> =
                 <Clock className="w-4 h-4 text-brand dark:text-sky-400" />
                 <span>マスターパスフレーズ再認証の有効時間</span>
               </div>
-              <span className="font-mono text-[11px] text-slate-500">
+              <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400">
                 上部ヘッダーからもパス入力なしで切替可能
               </span>
             </div>
@@ -3725,7 +3725,7 @@ export const LibrarySettingsGuideView: React.FC<LibrarySettingsGuideViewProps> =
                         <Check className="w-3.5 h-3.5 text-brand dark:text-sky-400 shrink-0" />
                       )}
                     </div>
-                    <div className="text-[10px] text-slate-500 mt-0.5 leading-snug">
+                    <div className="text-[10px] text-slate-600 dark:text-slate-400 mt-0.5 leading-snug">
                       {preset.description}
                     </div>
                   </button>
@@ -3770,7 +3770,9 @@ export const LibrarySettingsGuideView: React.FC<LibrarySettingsGuideViewProps> =
               <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
                 <div>
                   <div className="font-bold">自動ロック（Zeroize）タイマー</div>
-                  <div className="text-slate-500">無操作時にメモリ内の復号鍵を自動消去します</div>
+                  <div className="text-slate-600 dark:text-slate-400">
+                    無操作時にメモリ内の復号鍵を自動消去します
+                  </div>
                 </div>
                 <select
                   aria-label="自動ロック時間"
@@ -3794,7 +3796,7 @@ export const LibrarySettingsGuideView: React.FC<LibrarySettingsGuideViewProps> =
                   <div className="font-bold">
                     バックグラウンド自動ロック（タブ非表示・アプリ切替時）
                   </div>
-                  <div className="text-slate-500">
+                  <div className="text-slate-600 dark:text-slate-400">
                     画面から離れた際のメモリ鍵消去タイミングをパスフレーズ入力なしで切替できます。なおタブ終了・画面離脱時は設定にかかわらず常に即時ゼロ消去されます。
                   </div>
                 </div>
@@ -3911,7 +3913,7 @@ export const LibrarySettingsGuideView: React.FC<LibrarySettingsGuideViewProps> =
                           }`}
                         >
                           <div className="font-semibold">{preset.label}</div>
-                          <div className="font-mono tabular-nums text-[11px] text-slate-500">
+                          <div className="font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-400">
                             {Math.round(preset.params.memoryKiB / 1024)} MiB /{' '}
                             {preset.params.iterations}回反復
                           </div>
@@ -3927,7 +3929,7 @@ export const LibrarySettingsGuideView: React.FC<LibrarySettingsGuideViewProps> =
                         }`}
                       >
                         <div className="font-semibold">カスタム設定</div>
-                        <div className="font-mono tabular-nums text-[11px] text-slate-500">
+                        <div className="font-mono tabular-nums text-[11px] text-slate-600 dark:text-slate-400">
                           32〜256 MiB / 3〜16回反復
                         </div>
                       </button>
@@ -4068,7 +4070,7 @@ export const LibrarySettingsGuideView: React.FC<LibrarySettingsGuideViewProps> =
                   ゴミ箱（{trashItems.length}件 · 全11種別 復元／現物目視確認つき完全消去）
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-[11px] text-slate-600 dark:text-slate-400 mt-0.5">
                 ゴミ箱へ移動されたノード・原本・連絡履歴はキャンバスから非表示になりますが、作業に支障がない限りそのまま安全に保管されます。完全消去は必ず現物を目視確認＋マスターパスフレーズ検証後にのみ実行されます（AIからは完全消去できません）。
               </p>
             </div>
@@ -4079,7 +4081,7 @@ export const LibrarySettingsGuideView: React.FC<LibrarySettingsGuideViewProps> =
             </div>
           )}
           {trashItems.length === 0 ? (
-            <p className="text-slate-500 py-4">
+            <p className="text-slate-600 dark:text-slate-400 py-4">
               現在のワークスペースにゴミ箱へ移動された記録はありません。
             </p>
           ) : (
