@@ -69,6 +69,22 @@ function fontSizeKeyToPx(key: 'sm' | 'md' | 'lg'): 14 | 16 | 19 {
   return 16;
 }
 
+async function ensureRelationMapSheetActive(page: Page): Promise<void> {
+  await navigateUnifiedView(page, 'ノードキャンバス');
+  const addNodeBtn = page.getByRole('button', { name: 'ノードを追加' }).first();
+  if (!(await addNodeBtn.isVisible().catch(() => false))) {
+    const relationMapTab = page
+      .locator('nav[aria-label="シートおよびページタブバー"] [data-sheet-zone="persistent"]')
+      .getByRole('button', { name: '関係マップ', exact: true })
+      .first();
+    if (await relationMapTab.isVisible({ timeout: 3_000 }).catch(() => false)) {
+      await relationMapTab.click();
+      await page.waitForTimeout(250);
+    }
+  }
+  await addNodeBtn.waitFor({ state: 'visible', timeout: 10_000 });
+}
+
 async function runVisualCaptureCase(params: {
   readonly page: Page;
   readonly meta: VisualCaseMeta;
@@ -168,7 +184,7 @@ async function runVisualCaptureCase(params: {
           );
         }
       } else if (!setupSucceeded) {
-        await page.keyboard.press('Escape').catch(() => {});
+        await page.keyboard.press('Escape').catch(() => undefined);
       }
     }
 
@@ -548,6 +564,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
       setup: async (p) => {
         await navigateUnifiedView(p, '時系列・相関図・期限');
       },
+      cleanup: async (p) => {
+        await ensureRelationMapSheetActive(p);
+      },
     });
   });
 
@@ -710,7 +729,7 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
         fontSize: 'md',
       },
       setup: async (p) => {
-        await navigateUnifiedView(p, 'ノードキャンバス');
+        await ensureRelationMapSheetActive(p);
         await p.getByRole('button', { name: 'AI相談パネルを開閉' }).first().click();
       },
       cleanup: async (p) => {
@@ -734,6 +753,7 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
         fontSize: 'md',
       },
       setup: async (p) => {
+        await ensureRelationMapSheetActive(p);
         await p
           .getByRole('button', { name: /ID・証拠・出来事・金額・人物を横断検索/ })
           .first()
@@ -761,7 +781,7 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
         fontSize: 'md',
       },
       setup: async (p) => {
-        await navigateUnifiedView(p, 'ノードキャンバス');
+        await ensureRelationMapSheetActive(p);
         await p.getByRole('button', { name: 'ノードを追加' }).first().click();
         await p.waitForTimeout(150);
         const item = p.getByRole('menuitem', { name: '出来事を記録' }).first();
@@ -773,12 +793,14 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
         await p.waitForSelector('input[aria-label="出来事タイトル"]', { state: 'visible' });
       },
       cleanup: async (p) => {
-        const closeBtn = p.getByRole('button', { name: /閉じる|ウィンドウを閉じる/ }).first();
+        const modelessFrame = p.locator('section[data-modeless-window="true"]').first();
+        const closeBtn = modelessFrame.getByRole('button', { name: '閉じる', exact: true }).first();
         if (await closeBtn.isVisible().catch(() => false)) {
           await closeBtn.click();
         } else {
           await p.keyboard.press('Escape');
         }
+        await modelessFrame.waitFor({ state: 'hidden', timeout: 5_000 }).catch(() => undefined);
       },
     });
   });
@@ -852,7 +874,7 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
       },
       checkPseudonymZeroLeakTokens: SYNTHETIC_SENSITIVE_TOKENS,
       setup: async (p) => {
-        await navigateUnifiedView(p, 'ノードキャンバス');
+        await ensureRelationMapSheetActive(p);
         await p.locator('[data-header-menu-id="name-display"] button').first().click();
         await p.waitForTimeout(150);
         await p.getByText('ライブ仮名表示（実名マスク ON）').first().click();

@@ -754,7 +754,7 @@ describe('CHANGE-v2.6 統合・全5親コンテナ配線・横断機械スキャ
     expect(e2eSrc).toContain('let setupSucceeded = false;');
     expect(e2eSrc).toContain('setupSucceeded = true;');
     expect(e2eSrc).toContain('if (setupSucceeded && params.cleanup)');
-    expect(e2eSrc).toContain("await page.keyboard.press('Escape').catch(() => {})");
+    expect(e2eSrc).toContain("await page.keyboard.press('Escape').catch(() => undefined);");
   });
 
   // --------------------------------------------------------------------------
@@ -1263,5 +1263,140 @@ describe('CHANGE-v2.6 統合・全5親コンテナ配線・横断機械スキャ
     const qmSrc = read('e2e/helpers/qualityMetrics.ts');
     expect(qmSrc).toContain('violation.nodes\n          .slice(0, 5)');
     expect(qmSrc).toContain('(${violation.nodes.length} nodes)');
+  });
+
+  // --------------------------------------------------------------------------
+  // Phase 5 Red (6th Phase 10 NG Remand — commit 086cc25 E2E sheet carryover)
+  // --------------------------------------------------------------------------
+  it('[E2E-SHEET-01] visual-smoke.e2e.ts が関係マップシートを明示復帰・有効化し、モーダレス窓の閉じるボタンを専用フレーム配下で確実に操作する', () => {
+    const e2eSrc = read('e2e/visual-smoke.e2e.ts');
+
+    // Helper must activate the persistent 関係マップ sheet tab and verify ノードを追加 trigger visibility
+    expect(e2eSrc).toContain('async function ensureRelationMapSheetActive(page: Page)');
+    expect(e2eSrc).toContain(
+      'nav[aria-label="シートおよびページタブバー"] [data-sheet-zone="persistent"]',
+    );
+    expect(e2eSrc).toContain("getByRole('button', { name: '関係マップ', exact: true })");
+
+    // workspace-demo-timeline-pc-light must restore 関係マップ in cleanup so later cases never inherit スイムレーン年表
+    const timelineBlock = e2eSrc.slice(
+      e2eSrc.indexOf("test('workspace-demo-timeline-pc-light'"),
+      e2eSrc.indexOf("test('workspace-demo-evidence-pc-light'"),
+    );
+    expect(timelineBlock).toContain('cleanup:');
+    expect(timelineBlock).toContain('await ensureRelationMapSheetActive(p);');
+
+    // overlay-modeless-editor-pc-light must activate 関係マップ in setup and close section[data-modeless-window="true"] exact close button in cleanup
+    const modelessBlock = e2eSrc.slice(
+      e2eSrc.indexOf("test('overlay-modeless-editor-pc-light'"),
+      e2eSrc.indexOf("test('overlay-header-dropdown-pc-light'"),
+    );
+    expect(modelessBlock).toContain('await ensureRelationMapSheetActive(p);');
+    expect(modelessBlock).toContain('section[data-modeless-window="true"]');
+    expect(modelessBlock).toContain("getByRole('button', { name: '閉じる', exact: true })");
+  });
+
+  // --------------------------------------------------------------------------
+  // Phase 7 White-Box Falsification (6th Remand — WB-V26-16)
+  // --------------------------------------------------------------------------
+  it('[White-Box Falsification] WB-V26-16: visual-smoke.e2e.ts 全28件の ORDERED_CASE_IDS 1対1整合・共有ページ状態復帰・全overlayクリーンアップ・空catchゼロを機械攻撃検証する', () => {
+    const e2eSrc = read('e2e/visual-smoke.e2e.ts');
+
+    // 1. ORDERED_CASE_IDS must match the exact 28 test('<id>', ...) declarations 1-to-1 in order with zero duplicates
+    const orderedMatch = e2eSrc.match(
+      /const ORDERED_CASE_IDS:\s*readonly string\[\]\s*=\s*\[([\s\S]*?)\];/,
+    );
+    expect(orderedMatch).not.toBeNull();
+    const orderedIds = [...(orderedMatch?.[1] ?? '').matchAll(/'([^']+)'/g)].map((m) => m[1]);
+    const declaredTestIds = [...e2eSrc.matchAll(/\btest\('([^']+)',\s*async/g)].map((m) => m[1]);
+
+    expect(orderedIds.length).toBe(28);
+    expect(new Set(orderedIds).size).toBe(28);
+    expect(declaredTestIds).toEqual(orderedIds);
+
+    // Slice out shared-page suite (Categories B/C/D: 18 tests)
+    const sharedSuiteStart = e2eSrc.indexOf(
+      "test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality'",
+    );
+    expect(sharedSuiteStart).toBeGreaterThan(-1);
+    const sharedSuiteSrc = e2eSrc.slice(sharedSuiteStart);
+    const sharedTestMatches = [...sharedSuiteSrc.matchAll(/\btest\('([^']+)',\s*async/g)];
+    expect(sharedTestMatches.length).toBe(18);
+
+    const sharedBlocks = sharedTestMatches.map((m, idx) => {
+      const start = m.index ?? 0;
+      const end =
+        idx + 1 < sharedTestMatches.length
+          ? (sharedTestMatches[idx + 1]?.index ?? sharedSuiteSrc.length)
+          : sharedSuiteSrc.length;
+      return { id: m[1] as string, body: sharedSuiteSrc.slice(start, end) };
+    });
+
+    // 2. Every shared-page test that switches theme to dark or fontSize to lg must restore light/md in cleanup
+    for (const blk of sharedBlocks) {
+      const mutatesDisplay =
+        blk.body.includes("theme: 'dark'") || blk.body.includes("fontSize: 'lg'");
+      if (mutatesDisplay) {
+        const cleanupIdx = blk.body.indexOf('cleanup:');
+        expect(
+          cleanupIdx,
+          `${blk.id} missing cleanup for dark/lg display settings`,
+        ).toBeGreaterThan(-1);
+        const cleanupBody = blk.body.slice(cleanupIdx);
+        expect(cleanupBody, `${blk.id} cleanup must restore light/md display settings`).toContain(
+          "setWorkspaceDisplaySettings(p, 'light', 'md')",
+        );
+      }
+    }
+
+    // 3. Every non-final shared-page mobile test (width: 375) must restore PC viewport 1280x800 in cleanup
+    for (const blk of sharedBlocks.slice(0, -1)) {
+      if (blk.body.includes('width: 375')) {
+        const cleanupIdx = blk.body.indexOf('cleanup:');
+        expect(cleanupIdx, `${blk.id} missing cleanup for mobile viewport`).toBeGreaterThan(-1);
+        expect(
+          blk.body.slice(cleanupIdx),
+          `${blk.id} cleanup must restore 1280x800 viewport`,
+        ).toContain('setViewportSize({ width: 1280, height: 800 })');
+      }
+    }
+
+    // 4. Every overlay case in shared suite must have a cleanup block
+    for (const blk of sharedBlocks) {
+      if (blk.body.includes("category: 'overlay'")) {
+        expect(blk.body, `${blk.id} overlay test must define cleanup`).toContain('cleanup:');
+      }
+    }
+
+    // 5. All relation-map dependent overlay/pseudonym cases must explicitly invoke ensureRelationMapSheetActive(p) in setup
+    for (const targetId of [
+      'overlay-ai-consultant-pc-light',
+      'overlay-global-search-pc-light',
+      'overlay-modeless-editor-pc-light',
+      'quality-live-pseudonym-pc-light',
+    ]) {
+      const found = sharedBlocks.find((b) => b.id === targetId);
+      expect(found, `missing test block ${targetId}`).toBeDefined();
+      const setupPart = found?.body.slice(
+        found.body.indexOf('setup:'),
+        found.body.includes('cleanup:') ? found.body.indexOf('cleanup:') : undefined,
+      );
+      expect(setupPart, `${targetId} setup must activate 関係マップ sheet`).toContain(
+        'await ensureRelationMapSheetActive(p);',
+      );
+    }
+
+    // 6. Zero empty catch blocks across E2E harness files (ENGINEERING_PRINCIPLES.md §3.4)
+    for (const rel of [
+      'e2e/visual-smoke.e2e.ts',
+      'e2e/helpers/syntheticDemoSeed.ts',
+      'e2e/helpers/qualityMetrics.ts',
+    ]) {
+      const src = read(rel);
+      expect(src, `${rel} contains empty .catch(() => {})`).not.toMatch(
+        /\.catch\(\(\)\s*=>\s*\{\s*\}\)/,
+      );
+      expect(src, `${rel} contains empty catch {}`).not.toMatch(/catch\s*(?:\([^)]*\))?\s*\{\s*\}/);
+    }
   });
 });
