@@ -14,6 +14,7 @@ import {
   setWorkspaceDisplaySettings,
 } from './helpers/syntheticDemoSeed';
 import {
+  POPUP_SWEEP_CASE_IDS,
   persistVisualRecordAndRebuildSite,
   resolvePublicBaseUrl,
   type VisualCaseCategory,
@@ -59,6 +60,8 @@ const ORDERED_CASE_IDS: readonly string[] = [
   'quality-live-pseudonym-pc-light',
   'quality-mobile-workspace-dark-lg',
 ];
+
+const FULL_GALLERY_CASE_IDS: readonly string[] = [...ORDERED_CASE_IDS, ...POPUP_SWEEP_CASE_IDS];
 
 const VISUAL_SITE_ROOT = path.resolve(process.cwd(), 'visual-site');
 const LATEST_DIR = path.join(VISUAL_SITE_ROOT, 'latest');
@@ -209,7 +212,7 @@ async function runVisualCaptureCase(params: {
         errors: failures,
         metrics,
       },
-      ORDERED_CASE_IDS,
+      FULL_GALLERY_CASE_IDS,
       VISUAL_SITE_ROOT,
     );
   }

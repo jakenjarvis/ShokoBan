@@ -25,6 +25,9 @@ export interface QualityMetricsSnapshot {
   readonly axeSeriousCount: number;
   readonly axeModerateCount: number;
   readonly axeViolationSamples: readonly string[];
+  readonly popupCheckCount: number;
+  readonly popupViolationCount: number;
+  readonly popupViolationSamples: readonly string[];
 }
 
 export const EMPTY_QUALITY_METRICS: QualityMetricsSnapshot = {
@@ -51,7 +54,141 @@ export const EMPTY_QUALITY_METRICS: QualityMetricsSnapshot = {
   axeSeriousCount: 0,
   axeModerateCount: 0,
   axeViolationSamples: [],
+  popupCheckCount: 0,
+  popupViolationCount: 0,
+  popupViolationSamples: [],
 };
+
+export interface PopupRect {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface PopupVisibilitySnapshot {
+  readonly label: string;
+  readonly exists: boolean;
+  readonly visible: boolean;
+  readonly rect: PopupRect;
+  readonly viewportWidth: number;
+  readonly viewportHeight: number;
+  /** Fraction of popup area visible after intersecting all overflow-clipping ancestors (0..1). */
+  readonly ancestorVisibleRatio: number;
+  /** Number of hit-test sample points tested via document.elementFromPoint. */
+  readonly hitTestPointCount: number;
+  /** Sample points occluded by another unrelated element. */
+  readonly occludedHitPoints: readonly string[];
+  /** Optional minimum size thresholds (defaults: width >= 80, height >= 40). */
+  readonly minWidthPx?: number;
+  readonly minHeightPx?: number;
+  /** Optional closure verification snapshot (M-08e). */
+  readonly closureCheck?: {
+    readonly popupStillVisible: boolean;
+    readonly lingeringBackdropCount: number;
+  };
+}
+
+export interface PopupM08EvaluationResult {
+  readonly ok: boolean;
+  readonly failures: readonly string[];
+}
+
+const POPUP_DEFAULT_MIN_WIDTH_PX = 80;
+const POPUP_DEFAULT_MIN_HEIGHT_PX = 40;
+const POPUP_MIN_ANCESTOR_VISIBLE_RATIO = 0.98;
+const POPUP_VIEWPORT_TOLERANCE_PX = 1;
+
+export function evaluatePopupVisibilityMetrics(
+  snapshot: PopupVisibilitySnapshot,
+): PopupM08EvaluationResult {
+  const failures: string[] = [];
+  const minW = snapshot.minWidthPx ?? POPUP_DEFAULT_MIN_WIDTH_PX;
+  const minH = snapshot.minHeightPx ?? POPUP_DEFAULT_MIN_HEIGHT_PX;
+
+  // M-08a: Exists, visible, and non-crushed dimensions
+  if (!snapshot.exists || !snapshot.visible) {
+    failures.push(`[M-08] Popup "${snapshot.label}" is not visible in DOM`);
+  } else if (snapshot.rect.width < minW || snapshot.rect.height < minH) {
+    failures.push(
+      `[M-08] Popup "${snapshot.label}" crushed size ${Math.round(snapshot.rect.width)}x${Math.round(snapshot.rect.height)}px (min ${minW}x${minH}px)`,
+    );
+  }
+
+  // M-08b: Ancestor overflow non-clipping ratio >= 0.98
+  if (
+    snapshot.exists &&
+    snapshot.visible &&
+    (!Number.isFinite(snapshot.ancestorVisibleRatio) ||
+      snapshot.ancestorVisibleRatio < POPUP_MIN_ANCESTOR_VISIBLE_RATIO)
+  ) {
+    failures.push(
+      `[M-08] Popup "${snapshot.label}" clipped by overflow ancestor (visibleRatio=${snapshot.ancestorVisibleRatio.toFixed(3)} < ${POPUP_MIN_ANCESTOR_VISIBLE_RATIO})`,
+    );
+  }
+
+  // M-08c: 4-edge viewport containment
+  if (snapshot.exists && snapshot.visible) {
+    const outLeft = snapshot.rect.left < -POPUP_VIEWPORT_TOLERANCE_PX;
+    const outTop = snapshot.rect.top < -POPUP_VIEWPORT_TOLERANCE_PX;
+    const outRight = snapshot.rect.right > snapshot.viewportWidth + POPUP_VIEWPORT_TOLERANCE_PX;
+    const outBottom = snapshot.rect.bottom > snapshot.viewportHeight + POPUP_VIEWPORT_TOLERANCE_PX;
+    if (outLeft || outTop || outRight || outBottom) {
+      failures.push(
+        `[M-08] Popup "${snapshot.label}" overflows viewport ${snapshot.viewportWidth}x${snapshot.viewportHeight} (rect=${Math.round(snapshot.rect.left)},${Math.round(snapshot.rect.top)}..${Math.round(snapshot.rect.right)},${Math.round(snapshot.rect.bottom)})`,
+      );
+    }
+  }
+
+  // M-08d: Front-most elementFromPoint hit test (no occlusion by unrelated elements)
+  if (snapshot.exists && snapshot.visible) {
+    if (snapshot.hitTestPointCount <= 0) {
+      failures.push(`[M-08] Popup "${snapshot.label}" had 0 hit-test sample points`);
+    } else if (snapshot.occludedHitPoints.length > 0) {
+      failures.push(
+        `[M-08] Popup "${snapshot.label}" occluded at ${snapshot.occludedHitPoints.length}/${snapshot.hitTestPointCount} hit-test points: ${snapshot.occludedHitPoints.slice(0, 3).join('; ')}`,
+      );
+    }
+  }
+
+  // M-08e: Clean dismissal & zero lingering backdrop
+  if (snapshot.closureCheck) {
+    if (snapshot.closureCheck.popupStillVisible) {
+      failures.push(`[M-08] Popup "${snapshot.label}" remained visible after close action`);
+    }
+    if (snapshot.closureCheck.lingeringBackdropCount > 0) {
+      failures.push(
+        `[M-08] Popup "${snapshot.label}" left ${snapshot.closureCheck.lingeringBackdropCount} lingering backdrop(s) after close`,
+      );
+    }
+  }
+
+  return {
+    ok: failures.length === 0,
+    failures,
+  };
+}
+
+export function evaluateNonOverlapRects(
+  labelA: string,
+  rectA: PopupRect,
+  labelB: string,
+  rectB: PopupRect,
+): { readonly ok: boolean; readonly overlapAreaPx2: number; readonly failure: string | null } {
+  const overlapW = Math.max(0, Math.min(rectA.right, rectB.right) - Math.max(rectA.left, rectB.left));
+  const overlapH = Math.max(0, Math.min(rectA.bottom, rectB.bottom) - Math.max(rectA.top, rectB.top));
+  const overlapAreaPx2 = Math.round(overlapW * overlapH);
+  if (overlapAreaPx2 > 0) {
+    return {
+      ok: false,
+      overlapAreaPx2,
+      failure: `[M-08] Elements overlap (${overlapAreaPx2}px²): "${labelA}" <-> "${labelB}"`,
+    };
+  }
+  return { ok: true, overlapAreaPx2: 0, failure: null };
+}
 
 export interface QualityEvaluationOptions {
   readonly expectedTheme: 'light' | 'dark';
@@ -391,7 +528,251 @@ export async function collectAndEvaluateQualityMetrics(
       axeSeriousCount,
       axeModerateCount,
       axeViolationSamples,
+      popupCheckCount: 0,
+      popupViolationCount: 0,
+      popupViolationSamples: [],
     },
     failures,
   };
+}
+
+export async function measureAndEvaluatePopupM08(
+  page: Page,
+  selector: string,
+  options: {
+    readonly label: string;
+    readonly minWidthPx?: number;
+    readonly minHeightPx?: number;
+    readonly checkClosureAfter?: () => Promise<void>;
+    readonly checkLingeringBackdrops?: boolean;
+  },
+): Promise<PopupM08EvaluationResult> {
+  const openSnapshot = await page.evaluate(
+    ({ sel, label, minW, minH }) => {
+      const viewportWidth = document.documentElement.clientWidth || window.innerWidth || 1;
+      const viewportHeight = window.innerHeight || document.documentElement.clientHeight || 1;
+      const candidates = Array.from(document.querySelectorAll(sel));
+      const target =
+        candidates.find((el) => {
+          const st = window.getComputedStyle(el);
+          if (
+            st.display === 'none' ||
+            st.visibility === 'hidden' ||
+            Number.parseFloat(st.opacity) === 0
+          ) {
+            return false;
+          }
+          const r = el.getBoundingClientRect();
+          return r.width > 0.5 && r.height > 0.5;
+        }) ?? candidates[0];
+
+      if (!target) {
+        return {
+          label,
+          exists: false,
+          visible: false,
+          rect: { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 },
+          viewportWidth,
+          viewportHeight,
+          ancestorVisibleRatio: 0,
+          hitTestPointCount: 0,
+          occludedHitPoints: [] as string[],
+          minWidthPx: minW,
+          minHeightPx: minH,
+        };
+      }
+
+      const style = window.getComputedStyle(target);
+      const rect = target.getBoundingClientRect();
+      const visible =
+        style.display !== 'none' &&
+        style.visibility !== 'hidden' &&
+        Number.parseFloat(style.opacity) > 0 &&
+        rect.width > 0.5 &&
+        rect.height > 0.5;
+
+      // Intersect target rect with every ancestor whose overflow clips content
+      let clipLeft = rect.left;
+      let clipTop = rect.top;
+      let clipRight = rect.right;
+      let clipBottom = rect.bottom;
+      let cur = target.parentElement;
+      const isFixedTarget = style.position === 'fixed';
+      while (cur && cur !== document.body && cur !== document.documentElement) {
+        const curStyle = window.getComputedStyle(cur);
+        // A fixed-position element is only clipped by transformed/filtered/contained ancestors
+        const clipsFixed =
+          curStyle.transform !== 'none' ||
+          curStyle.filter !== 'none' ||
+          curStyle.perspective !== 'none' ||
+          curStyle.contain.includes('paint') ||
+          curStyle.contain.includes('layout');
+        if (!isFixedTarget || clipsFixed) {
+          const clipX =
+            curStyle.overflowX === 'hidden' ||
+            curStyle.overflowX === 'clip' ||
+            curStyle.overflowX === 'auto' ||
+            curStyle.overflowX === 'scroll';
+          const clipY =
+            curStyle.overflowY === 'hidden' ||
+            curStyle.overflowY === 'clip' ||
+            curStyle.overflowY === 'auto' ||
+            curStyle.overflowY === 'scroll';
+          if (clipX || clipY) {
+            const ar = cur.getBoundingClientRect();
+            if (clipX) {
+              clipLeft = Math.max(clipLeft, ar.left);
+              clipRight = Math.min(clipRight, ar.right);
+            }
+            if (clipY) {
+              clipTop = Math.max(clipTop, ar.top);
+              clipBottom = Math.min(clipBottom, ar.bottom);
+            }
+          }
+        }
+        cur = cur.parentElement;
+      }
+
+      const totalArea = Math.max(0, rect.width * rect.height);
+      const visibleW = Math.max(0, clipRight - clipLeft);
+      const visibleH = Math.max(0, clipBottom - clipTop);
+      const ancestorVisibleRatio = totalArea > 0 ? (visibleW * visibleH) / totalArea : 0;
+
+      // Multi-point elementFromPoint hit test (center + inset corners)
+      const insetX = Math.min(12, Math.max(2, rect.width * 0.15));
+      const insetY = Math.min(12, Math.max(2, rect.height * 0.15));
+      const samplePoints: Array<{ name: string; x: number; y: number }> = [
+        { name: 'center', x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
+        { name: 'top-left', x: rect.left + insetX, y: rect.top + insetY },
+        { name: 'top-right', x: rect.right - insetX, y: rect.top + insetY },
+        { name: 'bottom-left', x: rect.left + insetX, y: rect.bottom - insetY },
+        { name: 'bottom-right', x: rect.right - insetX, y: rect.bottom - insetY },
+      ].filter(
+        (pt) =>
+          pt.x >= 0 &&
+          pt.x <= viewportWidth - 1 &&
+          pt.y >= 0 &&
+          pt.y <= viewportHeight - 1,
+      );
+
+      const occludedHitPoints: string[] = [];
+      for (const pt of samplePoints) {
+        const topEl = document.elementFromPoint(pt.x, pt.y);
+        if (!topEl || (topEl !== target && !target.contains(topEl))) {
+          const topDesc = topEl
+            ? `${topEl.tagName.toLowerCase()}${topEl.getAttribute('data-testid') ? `[data-testid="${topEl.getAttribute('data-testid')}"]` : ''}`
+            : 'null';
+          occludedHitPoints.push(`${pt.name}(${Math.round(pt.x)},${Math.round(pt.y)})->${topDesc}`);
+        }
+      }
+
+      return {
+        label,
+        exists: true,
+        visible,
+        rect: {
+          left: rect.left,
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom,
+          width: rect.width,
+          height: rect.height,
+        },
+        viewportWidth,
+        viewportHeight,
+        ancestorVisibleRatio,
+        hitTestPointCount: samplePoints.length,
+        occludedHitPoints,
+        minWidthPx: minW,
+        minHeightPx: minH,
+      };
+    },
+    {
+      sel: selector,
+      label: options.label,
+      minW: options.minWidthPx,
+      minH: options.minHeightPx,
+    },
+  );
+
+  let closureCheck: PopupVisibilitySnapshot['closureCheck'];
+  if (options.checkClosureAfter) {
+    await options.checkClosureAfter();
+    await page.waitForTimeout(150);
+    closureCheck = await page.evaluate(
+      ({ sel, checkBackdrops }) => {
+        const stillVisible = Array.from(document.querySelectorAll(sel)).some((el) => {
+          const st = window.getComputedStyle(el);
+          const r = el.getBoundingClientRect();
+          return (
+            st.display !== 'none' &&
+            st.visibility !== 'hidden' &&
+            Number.parseFloat(st.opacity) > 0 &&
+            r.width > 0.5 &&
+            r.height > 0.5
+          );
+        });
+        const lingeringBackdropCount = checkBackdrops
+          ? document.querySelectorAll(
+              '[data-popover-backdrop="true"], [data-drawer-backdrop="true"]',
+            ).length
+          : 0;
+        return { popupStillVisible: stillVisible, lingeringBackdropCount };
+      },
+      { sel: selector, checkBackdrops: options.checkLingeringBackdrops ?? true },
+    );
+  }
+
+  return evaluatePopupVisibilityMetrics({
+    ...openSnapshot,
+    closureCheck,
+  });
+}
+
+export async function measureAndEvaluateNonOverlap(
+  page: Page,
+  labelA: string,
+  selectorA: string,
+  labelB: string,
+  selectorB: string,
+): Promise<{ readonly ok: boolean; readonly overlapAreaPx2: number; readonly failure: string | null }> {
+  const rects = await page.evaluate(
+    ({ selA, selB }) => {
+      const pickVisible = (sel: string): PopupRect | null => {
+        for (const el of Array.from(document.querySelectorAll(sel))) {
+          const st = window.getComputedStyle(el);
+          if (
+            st.display === 'none' ||
+            st.visibility === 'hidden' ||
+            Number.parseFloat(st.opacity) === 0
+          ) {
+            continue;
+          }
+          const r = el.getBoundingClientRect();
+          if (r.width > 0.5 && r.height > 0.5) {
+            return {
+              left: r.left,
+              top: r.top,
+              right: r.right,
+              bottom: r.bottom,
+              width: r.width,
+              height: r.height,
+            };
+          }
+        }
+        return null;
+      };
+      return { rectA: pickVisible(selA), rectB: pickVisible(selB) };
+    },
+    { selA: selectorA, selB: selectorB },
+  );
+
+  if (!rects.rectA || !rects.rectB) {
+    return {
+      ok: false,
+      overlapAreaPx2: 0,
+      failure: `[M-08] Non-overlap check could not find visible elements: ${!rects.rectA ? labelA : ''} ${!rects.rectB ? labelB : ''}`.trim(),
+    };
+  }
+  return evaluateNonOverlapRects(labelA, rects.rectA, labelB, rects.rectB);
 }

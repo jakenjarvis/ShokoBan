@@ -2056,6 +2056,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       <UiDrawerPanel
         open={isUnlocked && mobileQuickDrawerOpen}
         side="bottom"
+        layer="foreground"
         title="新しい記録を追加"
         onClose={() => setMobileQuickDrawerOpen(false)}
         testId="mobile-quick-drawer"
@@ -2093,6 +2094,7 @@ export const AppShell: React.FC<AppShellProps> = ({
       <UiDrawerPanel
         open={mobileDrawerOpen}
         side="left"
+        layer="foreground"
         title="ナビゲーションメニュー"
         widthPx={272}
         onClose={() => setMobileDrawerOpen(false)}

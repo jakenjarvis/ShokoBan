@@ -1,5 +1,5 @@
 /**
- * IF契約 D-33: WorkspaceFlowAndWindowPolicy (Rev.18)
+ * IF契約 D-33: WorkspaceFlowAndWindowPolicy (Rev.19)
  * 参照IF定義書: docs/interfaces/D33-workspace-flow-and-window-policy.md
  * 所属抽象層: pure-logic-boundary (domain-config)
  * Rev.16 (REQ-163, REQ-164, REQ-165):
@@ -14,6 +14,9 @@
  * - 厳密 3 層空間シェル 9 段階単調 Z-Index 体系（`canvasBackLayer: 10 < canvasMiddleHud: 20 < canvasMiddlePanel: 25 < canvasMiddlePopover: 28 < foregroundSidebar: 35 < foregroundMessageDock: 38 < foregroundGlobalNav: 40 < foregroundGlobalPopover: 45 < foregroundModal: 50`）へ刷新し、中間層モーダレス窓・パネルが最前面 3 要素を覆わない構造を保証。
  * - `ModelessWindowInstance` / `OpenModelessWindowRequest` へ `originSheetId?: string | null` を追加し、
  *   純粋ホスト解決契約 `resolveModelessWindowLaunchPlacement` により誤画面モーダレス表示を根治。
+ * Rev.19 (REQ-195, REQ-197):
+ * - ポータル描画ポップオーバー（`U-18`）の画面内 4 辺完全収容・上下自動反転（Flip）・左右クランプ（Clamp）・
+ *   最大高/最大幅制限を純粋算出する `computeAnchoredPopoverLayout` および関連型・定数群を追加。
  */
 import type {
   ContextCategory,
@@ -245,6 +248,34 @@ export interface NodeContextAction {
 export interface ViewportRect {
   readonly width: number;
   readonly height: number;
+}
+
+export type AnchoredPopoverPlacement = 'bottom-start' | 'bottom-end' | 'top-start' | 'top-end';
+
+export interface AnchorRect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface AnchoredPopoverLayoutInput {
+  readonly triggerRect: AnchorRect;
+  readonly popoverSize: ViewportRect;
+  readonly viewport: ViewportRect;
+  readonly preferredPlacement: AnchoredPopoverPlacement;
+  readonly marginPx?: number;
+  readonly gapPx?: number;
+  readonly maxHeightRatio?: number;
+}
+
+export interface AnchoredPopoverLayout {
+  readonly left: number;
+  readonly top: number;
+  readonly maxHeight: number;
+  readonly maxWidth: number;
+  readonly resolvedPlacement: AnchoredPopoverPlacement;
+  readonly flippedVertically: boolean;
 }
 
 export interface ModelessWindowBounds {
@@ -664,6 +695,11 @@ export const CANVAS_FIT_DEFAULT_PADDING_PX = 24 as const;
 export const CANVAS_FIT_DEFAULT_MAX_SCALE = 1.0 as const;
 export const CANVAS_KEYBOARD_PAN_STEP_PX = 64 as const;
 export const CANVAS_SHIFT_WHEEL_PAN_FACTOR = 1.0 as const;
+/** REQ-195: ポータルポップオーバー（U-18）のビューポート安全余白・トリガー間隔・最小高・最大高比率定数 */
+export const POPOVER_VIEWPORT_MARGIN_PX = 8 as const;
+export const POPOVER_TRIGGER_GAP_PX = 4 as const;
+export const POPOVER_MIN_HEIGHT_PX = 96 as const;
+export const POPOVER_MAX_VIEWPORT_HEIGHT_RATIO = 0.7 as const;
 
 export type UnifiedSidebarScopeId = 'workspace' | 'cross-scope' | 'global' | 'guide';
 
@@ -1292,4 +1328,6 @@ export interface WorkspaceFlowAndWindowPolicy {
   resolveModelessWindowLaunchPlacement(
     input: ModelessLaunchPlacementInput,
   ): Result<ModelessLaunchPlacementResolution>;
+  /** REQ-195: ポータルポップオーバーの画面内 4 辺収容・上下自動反転・左右クランプ・最大高算出（不正入力は INVALID_INPUT） */
+  computeAnchoredPopoverLayout(input: AnchoredPopoverLayoutInput): Result<AnchoredPopoverLayout>;
 }

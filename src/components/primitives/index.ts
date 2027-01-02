@@ -57,6 +57,7 @@ export type {
 } from './uiGlobalMessageDock.contract';
 export { UiDrawerPanel, UiModalDialog } from './UiOverlayContainers';
 export type {
+  UiDrawerLayer,
   UiDrawerPanelProps,
   UiDrawerSide,
   UiModalDialogProps,

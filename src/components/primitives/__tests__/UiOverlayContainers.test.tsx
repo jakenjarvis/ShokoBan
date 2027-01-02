@@ -39,6 +39,7 @@ describe('U-22 UiOverlayContainers (REQ-181, REQ-182)', () => {
         <UiDrawerPanel
           open={true}
           side={side}
+          layer="middle"
           title="AI相談パネル"
           subtitle="会話履歴を保持"
           onClose={vi.fn()}
@@ -64,7 +65,13 @@ describe('U-22 UiOverlayContainers (REQ-181, REQ-182)', () => {
     expect(closedModal).toBe('');
 
     const closedDrawer = renderToStaticMarkup(
-      <UiDrawerPanel open={false} side="right" title="非表示ドロワー" onClose={vi.fn()}>
+      <UiDrawerPanel
+        open={false}
+        side="right"
+        layer="middle"
+        title="非表示ドロワー"
+        onClose={vi.fn()}
+      >
         <div>非表示</div>
       </UiDrawerPanel>,
     );
@@ -77,5 +84,98 @@ describe('U-22 UiOverlayContainers (REQ-181, REQ-182)', () => {
     expect(src).toContain('closeOnBackdropClick');
     expect(src).toContain('Escape');
     expect(src).not.toMatch(/window\.|document\.|localStorage|Date\.now|Math\.random/);
+  });
+});
+
+describe('U-22 Rev.2 (v2.7) — UiDrawerPanel Required Layer & Foreground Backdrop (REQ-195)', () => {
+  it('[Confirmation / UXL1-02] U22-V27-C01: layer="middle" renders canvasMiddlePanel(25), data-drawer-layer="middle", data-overlay-scroll-container="true", and no foreground backdrop across all 3 sides', () => {
+    for (const side of ['left', 'right', 'bottom'] as const) {
+      const html = renderToStaticMarkup(
+        <UiDrawerPanel
+          open={true}
+          side={side}
+          layer="middle"
+          title="中間層ドロワー"
+          onClose={vi.fn()}
+          testId={`mid-drawer-${side}`}
+        >
+          <div>中間層本文</div>
+        </UiDrawerPanel>,
+      );
+      expect(html, side).toContain(`z-index:${WORKSPACE_LAYER_Z_INDEX.canvasMiddlePanel}`);
+      expect(html, side).toContain('data-drawer-layer="middle"');
+      expect(html, side).toContain('data-overlay-scroll-container="true"');
+      expect(html, side).toContain('overscroll-contain');
+      expect(html, side).not.toContain('aria-modal="true"');
+      expect(html, side).not.toContain('data-drawer-backdrop="true"');
+    }
+  });
+
+  it('[Confirmation / UXL1-02] U22-V27-C02 / C03: layer="foreground" renders a single fixed inset-0 wrapper at foregroundGlobalPopover(45) with backdrop before panel, role="dialog", aria-modal="true", and data-drawer-layer="foreground"', () => {
+    for (const side of ['left', 'right', 'bottom'] as const) {
+      const html = renderToStaticMarkup(
+        <UiDrawerPanel
+          open={true}
+          side={side}
+          layer="foreground"
+          title="前面モバイルドロワー"
+          onClose={vi.fn()}
+          testId={`fg-drawer-${side}`}
+        >
+          <div>前面ドロワー本文</div>
+        </UiDrawerPanel>,
+      );
+      expect(html, side).toContain(`z-index:${WORKSPACE_LAYER_Z_INDEX.foregroundGlobalPopover}`);
+      expect(html, side).toContain('fixed inset-0');
+      expect(html, side).toContain('role="dialog"');
+      expect(html, side).toContain('aria-modal="true"');
+      expect(html, side).toContain('data-drawer-layer="foreground"');
+      expect(html, side).toContain('data-drawer-backdrop="true"');
+      expect(html, side).toContain('data-overlay-scroll-container="true"');
+      const backdropPos = html.indexOf('data-drawer-backdrop="true"');
+      const dialogPos = html.indexOf('role="dialog"');
+      expect(backdropPos).toBeGreaterThan(-1);
+      expect(dialogPos).toBeGreaterThan(backdropPos);
+    }
+  });
+
+  it('[Confirmation] U22-V27-C04: primitives/index.ts re-exports UiDrawerPanel, UiDropdownMenu, UiPopoverPanel, and UiDrawerLayer type', async () => {
+    const barrel = await import('../index');
+    expect(typeof barrel.UiDrawerPanel).toBe('function');
+    expect(typeof barrel.UiDropdownMenu).toBe('function');
+    expect(typeof barrel.UiPopoverPanel).toBe('function');
+
+    const barrelSrc = fs.readFileSync(
+      path.join(process.cwd(), 'src/components/primitives/index.ts'),
+      'utf8',
+    );
+    expect(barrelSrc).toContain('UiDrawerLayer');
+  });
+
+  it('[Falsification #6/#9/#11] U22-V27-F01 / F02 / F03: open=false renders empty for both layers, closeOnBackdropClick=false is wired, and source has zero z-index arithmetic or global DOM access', () => {
+    const closedFg = renderToStaticMarkup(
+      <UiDrawerPanel
+        open={false}
+        side="left"
+        layer="foreground"
+        closeOnBackdropClick={false}
+        title="閉鎖中前面ドロワー"
+        onClose={vi.fn()}
+      >
+        <div>隠れる</div>
+      </UiDrawerPanel>,
+    );
+    expect(closedFg).toBe('');
+
+    const src = fs.readFileSync(
+      path.join(process.cwd(), 'src/components/primitives/UiOverlayContainers.tsx'),
+      'utf8',
+    );
+    expect(src).toContain('data-drawer-layer');
+    expect(src).toContain('closeOnBackdropClick');
+    expect(src).not.toMatch(/WORKSPACE_LAYER_Z_INDEX\.\w+\s*[+-]/);
+    expect(src).not.toMatch(/zIndex:\s*[1-9][0-9]*/);
+    expect(src).not.toMatch(/\b(window|document)\./);
+    expect(src).not.toContain('rounded-full');
   });
 });

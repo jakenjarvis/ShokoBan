@@ -1,4 +1,4 @@
-# IF定義書: D-33 WorkspaceFlowAndWindowPolicy (Rev.18)
+# IF定義書: D-33 WorkspaceFlowAndWindowPolicy (Rev.19)
 
 > 共通型定義: [`00-common-contracts.md`](./00-common-contracts.md) / 責務原本: [`docs/RESPONSIBILITY_DESIGN.md`](../RESPONSIBILITY_DESIGN.md)
 
@@ -7,10 +7,10 @@
 - **所属抽象層**: `pure-logic-boundary`
 - **プロジェクトサブ層**: `domain-config`
 - **目標契約ファイル**: `src/domain/config/workspaceFlowAndWindowPolicy.contract.ts`
-- **選択理由**: 証拠番（ShokoBan）のアプリ全体におけるトップ画面/ゲート/統合シェル判定、**厳密 3 層空間シェル 9 段階単調増加 z-index レイヤー体系（最背面 `canvasBackLayer: 10` < 中間層 `canvasMiddleHud: 20 < canvasMiddlePanel: 25 < canvasMiddlePopover: 28` < 最前面 `foregroundSidebar: 35 < foregroundMessageDock: 38 < foregroundGlobalNav: 40 < foregroundGlobalPopover: 45 < foregroundModal: 50`）**、全 **28 種**モーダレスウィンドウの **4 配置切替（`canvas` ⇄ `viewport` ⇄ `dock-left`/`dock-right`/`dock-bottom` ⇄ `maximized`）＆同時 6 窓上限**＆誤画面表示根治（`originSheetId`・`resolveModelessWindowLaunchPlacement`）＆最大化寸法算出、ノード上アイコン起動のキャンバス上コンパクト窓（右端常設インスペクタ廃止）、全グラフィカルキャンバスシート共通操作部品 `U-14` 向けのカメラ計算・全体表示フィット算出（`computeFitBoundsCamera`）・ズーム範囲統一（`0.2..3.0`）・マウスホイールルーティング（`evaluateCanvasWheelRouting` / `evaluateInteractiveViewportWheel`）、ライト/ダーク対応 SVG テーマトークン（`CanvasSvgThemeTokens` ＆ `PerspectiveSvgThemeTokens` / `ResolvedPerspectiveSvgThemeTokens`）、人間向け「タイトル最優先・ID 控えめ」表示ヘルパー（`formatHumanFirstEntityLabel`）、およびハードコーディング根絶のための単一正本 UI カタログ群（**17 カタログ**＋7 ストレージキー定数）を React/DOM から分離して純粋関数として検証するため。
+- **選択理由**: 証拠番（ShokoBan）のアプリ全体におけるトップ画面/ゲート/統合シェル判定、**厳密 3 層空間シェル 9 段階単調増加 z-index レイヤー体系（最背面 `canvasBackLayer: 10` < 中間層 `canvasMiddleHud: 20 < canvasMiddlePanel: 25 < canvasMiddlePopover: 28` < 最前面 `foregroundSidebar: 35 < foregroundMessageDock: 38 < foregroundGlobalNav: 40 < foregroundGlobalPopover: 45 < foregroundModal: 50`）**、ポータル描画ポップオーバー（`U-18`）の 4 辺ビューポート収容・上下自動反転（Flip）・左右クランプ（Clamp）・最大高/最大幅算出（`computeAnchoredPopoverLayout`・Rev.19）、全 **28 種**モーダレスウィンドウの **4 配置切替（`canvas` ⇄ `viewport` ⇄ `dock-left`/`dock-right`/`dock-bottom` ⇄ `maximized`）＆同時 6 窓上限**＆誤画面表示根治（`originSheetId`・`resolveModelessWindowLaunchPlacement`）＆最大化寸法算出、ノード上アイコン起動のキャンバス上コンパクト窓（右端常設インスペクタ廃止）、全グラフィカルキャンバスシート共通操作部品 `U-14` 向けのカメラ計算・全体表示フィット算出（`computeFitBoundsCamera`）・ズーム範囲統一（`0.2..3.0`）・マウスホイールルーティング（`evaluateCanvasWheelRouting` / `evaluateInteractiveViewportWheel`）、ライト/ダーク対応 SVG テーマトークン（`CanvasSvgThemeTokens` ＆ `PerspectiveSvgThemeTokens` / `ResolvedPerspectiveSvgThemeTokens`）、人間向け「タイトル最優先・ID 控えめ」表示ヘルパー（`formatHumanFirstEntityLabel`）、およびハードコーディング根絶のための単一正本 UI カタログ群（**17 カタログ**＋7 ストレージキー定数）を React/DOM から分離して純粋関数として検証するため。
 - **責務の要約**:
   1. トップレベルページ遷移・シェル表示モード・製品概要表示形態・グローバルヘッダー左寄せ 6 項目・モバイル下部タブバー・4 スコープ 22 画面フラット左サイドバー IA・ブレッドクラム・段階的開示・運用モード別設定可視性を決定論的に解決する。
-  2. 全 11 種 `GraphNodeKind`（`'context'` 追加）および空キャンバス起点のコンテキストアクション、ならびに全 **28 種** `ModelessWindowKind` のライフサイクル・**4 配置モード遷移（`setModelessWindowPlacement` / `resizeDockedModelessWindow`）**・**誤画面モーダレス防止の起動配置＋生成元シート解決（`resolveModelessWindowLaunchPlacement`・`originSheetId`・`REQ-185`）**・動的ビューポート最大化寸法（`computeMaximizedModelessBounds(viewport, insets)`）を計算する。
+  2. 全 11 種 `GraphNodeKind`（`'context'` 追加）および空キャンバス起点のコンテキストアクション、ならびに全 **28 種** `ModelessWindowKind` のライフサイクル・**4 配置モード遷移（`setModelessWindowPlacement` / `resizeDockedModelessWindow`）**・**誤画面モーダレス防止の起動配置＋生成元シート解決（`resolveModelessWindowLaunchPlacement`・`originSheetId`・`REQ-185`）**・動的ビューポート最大化寸法（`computeMaximizedModelessBounds(viewport, insets)`）・**ポータルポップオーバー安全配置算出（`computeAnchoredPopoverLayout`・`REQ-195`）** を計算する。
   3. **厳密 3 層空間シェル 9 段階単調増加 z-index 体系（`WORKSPACE_LAYER_Z_INDEX`・`MODELESS_BASE_Z_INDEX = 25`・`UNIFIED_SHELL_LAYOUT`［`sheetTabBarHeightPx: 44`, `messageDockMaxHeightPx: 108`］・`REQ-154`, `REQ-182`）**、常設右端インスペクタ廃止（`showNodeInspector: false` 固定・`REQ-147`）、ライト/ダーク対応 SVG テーマトークン（`resolveCanvasSvgThemeTokens`・`resolvePerspectiveSvgThemeTokens`）、人間向け「タイトル最優先・ID 控えめ」表示ラベル整形（`formatHumanFirstEntityLabel`）、および正本カタログ群（全 **17** カタログ＋7 ストレージキー）を提供する。
   4. 全グラフィカルキャンバスシート共通のキャンバス操作ポリシー・ズーム/ドラッグ座標計算（`0.2..3.0`）・全体表示フィットカメラ算出（`computeFitBoundsCamera`）・マウスホイールルーティング（`evaluateCanvasWheelRouting` / `evaluateInteractiveViewportWheel`）・固定 HUD 収納状態・全 10 種実行前ガード判定を決定論的に返す。
 - **非責務 (Non-Responsibilities)**:
@@ -27,8 +27,12 @@ import type {
   GraphEdgeAnchorMode,
   GraphEdgeDirection,
   OperationMode,
+  RelativeTemporalExpressionKind,
   Result,
+  TemporalBoundKind,
+  TemporalExpressionKind,
 } from '../common/contracts';
+import type { WorkspaceSheetKind } from '../graph/workspaceSheetEngine.contract';
 
 export type AppTopPage = 'landing' | 'app' | 'help';
 
@@ -248,6 +252,34 @@ export interface NodeContextAction {
 export interface ViewportRect {
   readonly width: number;
   readonly height: number;
+}
+
+export type AnchoredPopoverPlacement = 'bottom-start' | 'bottom-end' | 'top-start' | 'top-end';
+
+export interface AnchorRect {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+export interface AnchoredPopoverLayoutInput {
+  readonly triggerRect: AnchorRect;
+  readonly popoverSize: ViewportRect;
+  readonly viewport: ViewportRect;
+  readonly preferredPlacement: AnchoredPopoverPlacement;
+  readonly marginPx?: number;
+  readonly gapPx?: number;
+  readonly maxHeightRatio?: number;
+}
+
+export interface AnchoredPopoverLayout {
+  readonly left: number;
+  readonly top: number;
+  readonly maxHeight: number;
+  readonly maxWidth: number;
+  readonly resolvedPlacement: AnchoredPopoverPlacement;
+  readonly flippedVertically: boolean;
 }
 
 export interface ModelessWindowBounds {
@@ -571,6 +603,10 @@ export const CANVAS_FIT_DEFAULT_PADDING_PX = 24 as const;
 export const CANVAS_FIT_DEFAULT_MAX_SCALE = 1.0 as const;
 export const CANVAS_KEYBOARD_PAN_STEP_PX = 64 as const;
 export const CANVAS_SHIFT_WHEEL_PAN_FACTOR = 1.0 as const;
+export const POPOVER_VIEWPORT_MARGIN_PX = 8 as const;
+export const POPOVER_TRIGGER_GAP_PX = 4 as const;
+export const POPOVER_MIN_HEIGHT_PX = 96 as const;
+export const POPOVER_MAX_VIEWPORT_HEIGHT_RATIO = 0.7 as const;
 
 export type UnifiedSidebarScopeId = 'workspace' | 'cross-scope' | 'global' | 'guide';
 
@@ -910,10 +946,12 @@ export interface WorkspaceFlowAndWindowPolicy {
   resolveModelessWindowLaunchPlacement(
     input: ModelessLaunchPlacementInput,
   ): Result<ModelessLaunchPlacementResolution>;
+  /** REQ-195: ポータルポップオーバーの画面内 4 辺収容・上下自動反転・左右クランプ・最大高算出（不正入力は INVALID_INPUT） */
+  computeAnchoredPopoverLayout(input: AnchoredPopoverLayoutInput): Result<AnchoredPopoverLayout>;
 }
 ```
-- **入力 (Inputs)**: トップページ遷移入力、画面識別子（`AppSurfaceId`）、サブビュー識別子・既存件数・ユーザー開閉意図、運用モードおよび設定済クラウド数、事案メトリクス、ノード種別（全 11 種または `'canvas-empty'`）、現在のモーダレスウィンドウ配列、開閉/移動/リサイズ/配置切替/ドック幅変更/最小化/最大化リクエスト、ビューポート寸法・インセット（`MaximizedViewportInsets`）、無限キャンバスカメラ（`CanvasCameraOffset`・ズーム入力 `CanvasZoomInput`・全体表示フィット入力 `CanvasFitBoundsInput`・ホイールルーティング入力 `CanvasWheelRoutingInput` / `InteractiveViewportWheelInput`・任意 `topSafePx`）、選択ノード ID およびドロワー状態、キャンバス視点モード（`CanvasPerspectiveMode`）、ノードドラッグ差分入力（`NodeDragDeltaInput`）、ダークモードフラグ（`isDarkMode`）、キャンバス固定メニュー収納状態（`CanvasHudDockState`・`CanvasFloatingMenuId`・`CanvasMenuDockMode`）、実行前ガード入力（`ActionPreconditionInput`）。
-- **出力 (Outputs)**: トップページ解決結果、シェル表示モード解決結果（`resolveShellPresentationMode`）、製品概要表示形態解決結果（`resolveOverviewPresentationMode`）、グローバルヘッダー左寄せ 6 項目定義（`listGlobalHeaderLeftMenus`）、モバイル下部 5 タブ定義（`listMobileBottomTabs`）、4 タブナビゲーション責務一覧、単一統合シェル左階層サイドバー 4 スコープ 22 項目定義（`listUnifiedSidebarItems`）、旧ターゲット→新 22 ビュー互換解決結果（`resolveUnifiedViewFromLegacyTarget`）、階層ブレッドクラム（`buildUnifiedBreadcrumb`）、単一統合シェル初回ビュー解決結果（`resolveUnifiedShellInitialView`）、全 7 サーフェスワークフローブループリント、画面別フォーム段階的開示状態、運用モード別設定可視状態、利用者シナリオ一覧、状況別推奨シナリオ、ノード起点コンテキストアクション一覧、更新後モーダレスウィンドウ配列（`canvas` / `viewport` / `dock-*` / `maximized` の 4 配置モード切替・リサイズ・ドック幅調整対応）、ノードキャンバス可視状態、キャンバス操作ポリシー、ズーム・スクロール補正および負座標許可対応済みノードドラッグ座標、カーソル起点ズーム後カメラ状態および全体表示フィットカメラ状態（`CanvasCameraState`）、マウスホイールルーティング判定（`CanvasWheelRoutingDecision` / `InteractiveViewportWheelDecision`）、ライト/ダーク対応 SVG テーマトークン（`CanvasSvgThemeTokens` / `ResolvedPerspectiveSvgThemeTokens`：存在可能範囲 6 トークン含む全項目必須）、人間向けタイトル最優先ラベル文字列（`formatHumanFirstEntityLabel`）、全 17 種正本カタログ定数（日時表現 3 カタログ含む）、全 9 種コントロール視覚分類仕様一覧、キャンバス固定メニュー収納状態および動的キャンバス上部安全余白（px）、実行前ガード判定結果（`ActionPreconditionResult`）。
+- **入力 (Inputs)**: トップページ遷移入力、画面識別子（`AppSurfaceId`）、サブビュー識別子・既存件数・ユーザー開閉意図、運用モードおよび設定済クラウド数、事案メトリクス、ノード種別（全 11 種または `'canvas-empty'`）、現在のモーダレスウィンドウ配列、開閉/移動/リサイズ/配置切替/ドック幅変更/最小化/最大化リクエスト、ビューポート寸法・インセット（`MaximizedViewportInsets`）、ポータルポップオーバー配置入力（`AnchoredPopoverLayoutInput`）、無限キャンバスカメラ（`CanvasCameraOffset`・ズーム入力 `CanvasZoomInput`・全体表示フィット入力 `CanvasFitBoundsInput`・ホイールルーティング入力 `CanvasWheelRoutingInput` / `InteractiveViewportWheelInput`・任意 `topSafePx`）、選択ノード ID およびドロワー状態、キャンバス視点モード（`CanvasPerspectiveMode`）、ノードドラッグ差分入力（`NodeDragDeltaInput`）、ダークモードフラグ（`isDarkMode`）、キャンバス固定メニュー収納状態（`CanvasHudDockState`・`CanvasFloatingMenuId`・`CanvasMenuDockMode`）、実行前ガード入力（`ActionPreconditionInput`）。
+- **出力 (Outputs)**: トップページ解決結果、シェル表示モード解決結果（`resolveShellPresentationMode`）、製品概要表示形態解決結果（`resolveOverviewPresentationMode`）、グローバルヘッダー左寄せ 6 項目定義（`listGlobalHeaderLeftMenus`）、モバイル下部 5 タブ定義（`listMobileBottomTabs`）、4 タブナビゲーション責務一覧、単一統合シェル左階層サイドバー 4 スコープ 22 項目定義（`listUnifiedSidebarItems`）、旧ターゲット→新 22 ビュー互換解決結果（`resolveUnifiedViewFromLegacyTarget`）、階層ブレッドクラム（`buildUnifiedBreadcrumb`）、単一統合シェル初回ビュー解決結果（`resolveUnifiedShellInitialView`）、全 7 サーフェスワークフローブループリント、画面別フォーム段階的開示状態、運用モード別設定可視状態、利用者シナリオ一覧、状況別推奨シナリオ、ノード起点コンテキストアクション一覧、更新後モーダレスウィンドウ配列（`canvas` / `viewport` / `dock-*` / `maximized` の 4 配置モード切替・リサイズ・ドック幅調整対応）、ポータルポップオーバー安全配置結果（`AnchoredPopoverLayout`：`left`/`top`/`maxWidth`/`maxHeight`/`resolvedPlacement`/`flippedVertically`）、ノードキャンバス可視状態、キャンバス操作ポリシー、ズーム・スクロール補正および負座標許可対応済みノードドラッグ座標、カーソル起点ズーム後カメラ状態および全体表示フィットカメラ状態（`CanvasCameraState`）、マウスホイールルーティング判定（`CanvasWheelRoutingDecision` / `InteractiveViewportWheelDecision`）、ライト/ダーク対応 SVG テーマトークン（`CanvasSvgThemeTokens` / `ResolvedPerspectiveSvgThemeTokens`：存在可能範囲 6 トークン含む全項目必須）、人間向けタイトル最優先ラベル文字列（`formatHumanFirstEntityLabel`）、全 17 種正本カタログ定数（日時表現 3 カタログ含む）、全 9 種コントロール視覚分類仕様一覧、キャンバス固定メニュー収納状態および動的キャンバス上部安全余白（px）、実行前ガード判定結果（`ActionPreconditionResult`）。
 - **想定内エラー (Result Errors)**:
   - `INVALID_INPUT`:
     - `resolveEntryPageRoute`: 非オブジェクト（`field: 'input'`）、`requestedPage` が規定 3 値以外（`field: 'requestedPage'`）、`hasExistingVault` / `isUnlocked` が boolean 以外（該当 `field`）、`explicitStayOnLanding` が `undefined` でも boolean でもない（`field: 'explicitStayOnLanding'`）。
@@ -937,6 +975,7 @@ export interface WorkspaceFlowAndWindowPolicy {
     - `buildUnifiedBreadcrumb`: 非オブジェクト（`field: 'input'`）、`viewId` が規定 22 種 `UnifiedShellViewId` 以外（`field: 'viewId'`）、`isVaultUnlocked` が boolean 以外（`field: 'isVaultUnlocked'`）、`activeCaseTitle` / `subViewLabel` が `undefined`/`null`/文字列以外。
     - `resolveUnifiedShellInitialView`: 非オブジェクト（`field: 'input'`）、`requestedPage` が規定 3 値以外、`hasExistingVault` / `isUnlocked` が boolean 以外、`explicitStayOnLanding` が `undefined`/boolean 以外、`lastUnlockedViewId` が指定時に規定 22 種以外（`field: 'lastUnlockedViewId'`）。
     - `resolveModelessWindowLaunchPlacement`: 非オブジェクト（`field: 'input'`）、`isPageTabActive` / `launchedFromWorkbenchWindow` が boolean 以外（該当 `field`）、`requestedPlacement` が指定時に規定 5 値 `ModelessWindowPlacement` 以外（`field: 'requestedPlacement'`）、`activeSheetKind` が `null` でも規定 12 種 `WorkspaceSheetKind` でもない（`field: 'activeSheetKind'`）、`activeSheetId` が `null` でも文字列でもない（`field: 'activeSheetId'`）。
+    - `computeAnchoredPopoverLayout`: 非オブジェクト（`field: 'input'`）、`triggerRect` が非オブジェクトまたは `left`/`top` 非有限・`width`/`height` が負数または非有限（`field: 'triggerRect'`）、`popoverSize` が非オブジェクトまたは `width`/`height` が非正または非有限（`field: 'popoverSize'`）、`viewport` が非オブジェクトまたは `width`/`height` が非正または非有限（`field: 'viewport'`）、`preferredPlacement` が規定 4 値（`'bottom-start' | 'bottom-end' | 'top-start' | 'top-end'`）以外（`field: 'preferredPlacement'`）、`marginPx` / `gapPx` が指定時に負数または非有限（該当 `field`）、`maxHeightRatio` が指定時に非有限または `<= 0` または `> 1`（`field: 'maxHeightRatio'`）。
   - `NOT_FOUND`:
     - `focusModelessWindow` / `moveModelessWindow` / `moveCanvasModelessWindow` / `resizeModelessWindow` / `resizeCanvasModelessWindow` / `toggleMinimizeModelessWindow` / `toggleMaximizeModelessWindow` / `toggleMaximizeCanvasModelessWindow` / `setModelessWindowPlacement` / `resizeDockedModelessWindow` / `closeModelessWindow` に空でないが存在しない `windowId` を指定した場合（`field: 'windowId'`）。
 
@@ -1176,19 +1215,30 @@ export interface WorkspaceFlowAndWindowPolicy {
       - 上記以外（時系列・人物相関・争点マトリクス等の非 `relation-map` シート、Web ページタブ表示中、またはモーダレス作業台窓からの二次起動）では、`requestedPlacement` が `'canvas'` または未指定であっても強制的に `placement: 'viewport'`・`originSheetId: null` へ正規化する（`'dock-left' | 'dock-right' | 'dock-bottom'` の明示指定はそのまま尊重する）。
       - `openModelessWindow` / `openCanvasModelessWindow` は `request.originSheetId ?? null` を `ModelessWindowInstance.originSheetId` へ保持する。
 
+21. **v2.7 Rev.19 追加不変条件（`REQ-195`, `REQ-197`）**:
+    - **ポータルポップオーバー安全配置算出 (`computeAnchoredPopoverLayout`)**:
+      - 定数正本：`POPOVER_VIEWPORT_MARGIN_PX = 8`, `POPOVER_TRIGGER_GAP_PX = 4`, `POPOVER_MIN_HEIGHT_PX = 96`, `POPOVER_MAX_VIEWPORT_HEIGHT_RATIO = 0.7`。
+      - 既定値：`margin = input.marginPx ?? POPOVER_VIEWPORT_MARGIN_PX`、`gap = input.gapPx ?? POPOVER_TRIGGER_GAP_PX`、`ratio = input.maxHeightRatio ?? POPOVER_MAX_VIEWPORT_HEIGHT_RATIO`。
+      - 幅上限：`maxWidth = Math.max(1, Math.floor(viewport.width - margin * 2))`、`effectiveWidth = Math.min(popoverSize.width, maxWidth)`。
+      - 全体高上限：`viewportMaxHeight = Math.max(1, Math.floor(viewport.height - margin * 2))`、`ratioCapHeight = Math.max(Math.min(POPOVER_MIN_HEIGHT_PX, viewportMaxHeight), Math.floor(viewport.height * ratio))`、`globalMaxHeight = Math.min(viewportMaxHeight, ratioCapHeight)`。
+      - 上下自動反転（Flip）：`triggerBottom = triggerRect.top + triggerRect.height`、`spaceBelow = Math.max(0, Math.floor(viewport.height - margin - (triggerBottom + gap)))`、`spaceAbove = Math.max(0, Math.floor(triggerRect.top - gap - margin))`、`desiredHeight = Math.min(popoverSize.height, globalMaxHeight)`。希望方向が `bottom-*` のとき `spaceBelow >= desiredHeight || spaceBelow >= spaceAbove` なら `bottom`（`flippedVertically = false`）、そうでなければ `top` へ反転（`flippedVertically = true`）。希望方向が `top-*` のとき `spaceAbove >= desiredHeight || spaceAbove >= spaceBelow` なら `top`（`flippedVertically = false`）、そうでなければ `bottom` へ反転（`flippedVertically = true`）。
+      - `maxHeight` 決定：解決側余白 `availableSideSpace` が `Math.min(POPOVER_MIN_HEIGHT_PX, globalMaxHeight)` 以上なら `maxHeight = Math.min(globalMaxHeight, availableSideSpace)`、そうでなければ `maxHeight = globalMaxHeight`。`effectiveHeight = Math.min(popoverSize.height, maxHeight)`。
+      - 4 辺厳密クランプ：`rawTop = resolvedVertical === 'bottom' ? triggerBottom + gap : triggerRect.top - gap - effectiveHeight`、`minTop = Math.min(margin, Math.max(0, viewport.height - effectiveHeight))`、`maxTop = Math.max(minTop, viewport.height - margin - effectiveHeight)`、`top = Math.round(Math.min(maxTop, Math.max(minTop, rawTop)))`。水平は `rawLeft = horizontalAlign === 'start' ? triggerRect.left : triggerRect.left + triggerRect.width - effectiveWidth`、`minLeft = Math.min(margin, Math.max(0, viewport.width - effectiveWidth))`、`maxLeft = Math.max(minLeft, viewport.width - margin - effectiveWidth)`、`left = Math.round(Math.min(maxLeft, Math.max(minLeft, rawLeft)))`。
+      - 収容不変条件：いかなる有効入力でも `0 <= left`、`left + effectiveWidth <= viewport.width`、`0 <= top`、`top + effectiveHeight <= viewport.height`、`1 <= maxWidth`、`1 <= maxHeight` を常に満たす。
+
 ## 4. 依存と交換境界
 - **協調部品 (Collaborators)**: 共通型 `ContextCategory`, `GraphEdgeAnchorMode`, `GraphEdgeDirection`, `OperationMode`, `RelativeTemporalExpressionKind`, `Result`, `TemporalBoundKind`, `TemporalExpressionKind`、および `D-37`（`WorkspaceSheetKind` 型契約のみ）。
-- **交換境界**: 新たな画面・モーダレス作業台・実行前ガード・SVG テーマ・ホイールルーティング/フィット規則・カタログ項目・人間向け表示規約を追加する場合は本部品の単一正本定義と契約テストを拡張する。
+- **交換境界**: 新たな画面・モーダレス作業台・実行前ガード・SVG テーマ・ホイールルーティング/フィット規則・ポータル配置規則・カタログ項目・人間向け表示規約を追加する場合は本部品の単一正本定義と契約テストを拡張する。
 
 ## 5. 設計判断の来歴（Provenance）
 - **棄却された責務境界の候補**:
-  1〜14. Rev.1〜Rev.17 記載のとおり。
-  15. 旧 8 段階 z-index（`modelessWindow: 40 > globalNav: 35 > sidebar: 30`）を維持してモーダレス窓が左サイドバーやグローバルメニューを覆う設計、および各画面（時系列・人物等）で個別に `openWindow(..., { placement: 'viewport' })` を書き分ける設計。
+  1〜15. Rev.1〜Rev.18 記載のとおり。
+  16. ポップオーバー配置計算（Flip/Clamp）を `U-18`（`UiDropdownMenu.tsx`）の React コンポーネント内に直接埋め込む案、または外部配置ライブラリ（Floating UI 等）を新規導入する案。
 - **棄却理由**:
-  15. ユーザー要望（`REQ-182`）により「最背面＝ノードキャンバス、最前面＝グローバルメニュー・左サイドメニュー・メッセージドック、中間＝その他すべて」の 3 層空間シェルを確立するため、9 段階単調増加 z-index（中間 `20..28` < 最前面 `35..50`）へ再編した。また `REQ-185` の誤画面モーダレス表示（時系列からクリックしたのに `relation-map` 上のキャンバス配置窓へ出て気づかない欠陥）は呼出側の渡し漏れに依存せず、`D-33.resolveModelessWindowLaunchPlacement` で一元決定する設計とした。
+  16. `D-33` へ純粋関数 `computeAnchoredPopoverLayout` として切り出すことで、ゼロ外部依存のまま全エッジケース（狭幅 375px・トリガー画面外・極小ビューポート・非有限値）を Vitest で決定論的に 100% 検証でき、`U-18` の純粋 UI 責務と配置幾何責務を明確分離できるため。
 - **改定履歴**:
-  - Rev.1〜Rev.17: 前版記録のとおり。
-  - Rev.18（v2.5・`REQ-182`, `REQ-185`）: 厳密 3 層空間シェル 9 段階 z-index（`MODELESS_BASE_Z_INDEX = 25`）、`UNIFIED_SHELL_LAYOUT` 拡張、`originSheetId`・`ModelessLaunchPlacementInput`/`Resolution`・`resolveModelessWindowLaunchPlacement`（Phase 3 F-03 解消にて `Result<ModelessLaunchPlacementResolution>` 統一＆§3.1 9 段階本文同期）を追加。
+  - Rev.1〜Rev.18: 前版記録のとおり。
+  - Rev.19（v2.7・`REQ-195`, `REQ-197`）: ポータル描画ポップオーバー（`U-18`）向け純粋配置算出契約 `computeAnchoredPopoverLayout` および 4 定数（`POPOVER_VIEWPORT_MARGIN_PX` / `POPOVER_TRIGGER_GAP_PX` / `POPOVER_MIN_HEIGHT_PX` / `POPOVER_MAX_VIEWPORT_HEIGHT_RATIO`）・4 型（`AnchoredPopoverPlacement` / `AnchorRect` / `AnchoredPopoverLayoutInput` / `AnchoredPopoverLayout`）を追加。
 
-## 6. ステータス（v2.5 Rev.18）
-- **現在フェーズ**: v2.5 Rev.18 Phase 3 IFリファクタリング完了・Phase 2 再監査待ち。
+## 6. ステータス（v2.7 Rev.19）
+- **現在フェーズ**: v2.7 Rev.19 Phase 3 IFリファクタリング完了・Phase 2 再監査待ち。

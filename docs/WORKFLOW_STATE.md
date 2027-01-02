@@ -7,18 +7,18 @@
 
 ## 現在の実行状態
 
-- **status**: `idle`
-- **orchestration_mode**: `none`（`hybrid` / `standalone` / `none`）
-- **lead_model**: `none`（`hybrid` 時の上位モデル名。例: `models/gemini-4-neon`）
-- **active_change_doc**: `none`
-- **current_phase**: `none`
-- **next_phase**: `none`
-- **recommended_next_model**: `none`
-- **recommendation_reason**: `CHANGE-v2.6（REQ-189〜REQ-193）完了（2027-01-02 Phase 10 検収 Pass［commit 5ef7b6d / Run 53278620928・ShokoBan CI 全3ジョブ success・28/28 全 Pass・全 PNG 実目視確認済］→ Phase 11 原本仕様書統合・アーカイブ・HYBRID_WORKFLOW_LOG 記録完了・193/193 要件 100.0% 達成）。`
-- **task_summary**: `none`
-- **target_ssot_docs**: `[]`
-- **visual_ci_evidence**: `{ "commitSha": "5ef7b6dbc9a787aeaf7f726de62e90a89033a13c", "runId": "53278620928", "workflow": "ShokoBan CI (unified)", "jobs": { "verify": "success", "visual-verify": "success", "deploy-pages": "success" }, "expectedTotal": 28, "executed": 28, "passed": 28, "failed": 0, "skipped": 0, "unexecuted": 0, "allPassed": true, "aggregateViolations": { "maxOverflow": 0, "clipped": 0, "overlap": 0, "undersized": 0, "axeCritical": 0, "axeSerious": 0, "axeModerate": 0, "pseudonymLeak": 0, "consoleErrors": 0, "pageErrors": 0, "httpErrors": 0, "brokenImages": 0 }, "aiVisualInspection": "28/28 全画面実 PNG 目視確認済（崩れ 0 件・Phase 10 Pass）" }`
-- **remand_history**: `[]`
+- **status**: `awaiting_visual_ci`
+- **orchestration_mode**: `hybrid`（`hybrid` / `standalone` / `none`）
+- **lead_model**: `models/gemini-4-neon`（`hybrid` 時の上位モデル名。例: `models/gemini-4-neon`）
+- **active_change_doc**: `docs/changes/CHANGE-v2.7-popup-sweep-and-overlay-remediation.md`（UX/UI 設計仕様: `docs/changes/CHANGE-v2.7-popup-sweep-and-overlay-remediation-ux-ui.md`）
+- **current_phase**: `Phase 9`
+- **next_phase**: `Phase 10`
+- **recommended_next_model**: `models/gemini-4-neon`
+- **recommendation_reason**: `Phase 9（ローカル自動検証 4 ゲート）全通過：format:check 0エラー、lint（tsc / biome / eslint firestore.rules / check-architecture 0違反）通過、npm run test 136ファイル・2136テスト全件 Pass（失敗0・スキップ0）、npm run build 通過、visual-site/ 未生成確認済。停止ゲート②-V として GitHub Push ＆ 統合 ShokoBan CI（verify → visual-verify 60シナリオ → deploy-pages）完了待機中。`
+- **task_summary**: `CHANGE-v2.7: 全ポップアップ・メニュー・シート・ノード操作・モーダル実ブラウザ網羅検証（M-08新設）＆共通オーバーレイ表示構造・検出不具合の一括根治`
+- **target_ssot_docs**: `["docs/SPECIFICATION.md", "docs/UX_UI_SPEC.md", "docs/REQUIREMENTS_CHECKLIST.md", "docs/TEST_DESIGN.md"]`
+- **visual_ci_evidence**: `baseline: commit b626d07761054e14c56e3f6c8b0e3027a66857fa (Run 53279545192, 28/28 pass) / pending push for v2.7 60-case CI`
+- **remand_history**: `["Phase 6 -> Phase 5 (テストコード JSX 抽出正規表現の => / ネスト /> 途中切断および UiHelpPopover 呼び出し props 修正)", "Phase 7 -> Phase 6 (WB-V27-01: UiDropdownMenu 外側0x0ラッパーへの重複 data-popover-portal 除去 / WB-V27-02: UiModalDialog・前面 UiDrawerPanel・OutputAndShareView 対面相談の外部フォーカス時 Escape 閉鎖リスナー追加)", "Phase 7 -> Phase 5 (WB-V27-04: e2e/popup-sweep.e2e.ts の current-menu・下ドロワー実ラベル・ゴミ箱ボタン/画面遷移セレクタ修正)"]`
 - **remand_notes**: `none`
 
 ---

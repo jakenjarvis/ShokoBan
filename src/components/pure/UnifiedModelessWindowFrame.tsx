@@ -180,13 +180,22 @@ export function UnifiedModelessWindowFrame({
     onSelect: () => onChangePlacement(instance.id, option.value),
   }));
 
+  const handleFrameKeyDown = (event: React.KeyboardEvent<HTMLElement>): void => {
+    if (event.key === 'Escape' && !event.defaultPrevented) {
+      event.stopPropagation();
+      onClose(instance.id);
+    }
+  };
+
   return (
     <section
       aria-label={instance.title}
       data-modeless-window="true"
+      tabIndex={-1}
       style={frameStyle}
       onMouseDown={() => onFocus(instance.id)}
-      className="flex flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow-xl dark:border-slate-600 dark:bg-slate-900"
+      onKeyDown={handleFrameKeyDown}
+      className="flex flex-col overflow-hidden rounded-lg border border-slate-300 bg-white shadow-xl outline-none dark:border-slate-600 dark:bg-slate-900"
     >
       <div
         onPointerDown={handleHeaderPointerDown}
@@ -217,7 +226,7 @@ export function UnifiedModelessWindowFrame({
             triggerIcon={<LayoutPanelLeft className="h-3.5 w-3.5" aria-hidden="true" />}
             items={placementMenuItems}
             placement="bottom-end"
-            layer="middle"
+            layer="foreground"
             menuWidthClassName="w-56"
           />
 

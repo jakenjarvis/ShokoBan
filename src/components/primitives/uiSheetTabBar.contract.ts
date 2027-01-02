@@ -1,8 +1,8 @@
 /**
- * IF契約 U-24: UiSheetTabBar (Rev.1)
+ * IF契約 U-24: UiSheetTabBar (Rev.2)
  * 参照IF定義書: docs/interfaces/U24-ui-sheet-tab-bar.md
  * 所属抽象層: pure-logic-boundary (ui-primitives)
- * 要件: REQ-181, REQ-183, REQ-184
+ * 要件: REQ-181, REQ-183, REQ-184, REQ-195, REQ-197
  *
  * 中間レイヤー最下部（高さ 44px・`WORKSPACE_LAYER_Z_INDEX.canvasMiddleHud`）に配置する
  * Excel / draw.io 型マルチシートタブバーの純粋基礎 UI 部品契約。
@@ -11,6 +11,9 @@
  *   複製・削除（最後 1 枚保護）。
  * - 縦区切り線 `│` を挟んだ右ゾーン（左サイドメニュー専門画面の通常 Web ページタブ）：
  *   破線枠・淡色ドキュメント型・選択時下線・タブ右端 `×` ボタンで完全閉鎖・右ゾーン内 D&D 並び替え。
+ * - Rev.2 (REQ-195): 各シートの `⋯` 操作メニューおよび `＋ シート追加` メニューは `U-18`（`layer="foreground"`・
+ *   `foregroundGlobalPopover: 45`）により `overflow-x-auto` バー外かつ左サイドバー（`z=35`）前面へポータル展開し、
+ *   ビューポート 4 辺へ完全収容する。
  */
 import type { UnifiedShellViewId } from '../../domain/config/workspaceFlowAndWindowPolicy.contract';
 import type {

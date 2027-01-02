@@ -161,3 +161,82 @@ describe('U-11 UnifiedModelessWindowFrame (REQ-147, REQ-154, REQ-156, REQ-181, R
     }
   });
 });
+
+describe('U-11 Rev.5 (v2.7) — Focusable Escape Close & Foreground Placement Menu (REQ-195)', () => {
+  it('[Confirmation / UXL1-05] U11-V27-C01..C03 / U11-V27-F01..F03: root section carries tabIndex=-1 and Escape handler, placement dropdown uses layer="foreground", and source maintains strict purity', () => {
+    const html = renderToStaticMarkup(
+      <UnifiedModelessWindowFrame
+        instance={{
+          id: 'win-esc-1',
+          dedupeKey: 'node-detail:N-esc',
+          kind: 'node-detail',
+          title: 'Esc閉鎖検証窓',
+          originNodeId: 'N-esc',
+          originRefId: null,
+          originSheetId: 'sheet-default-relation',
+          bounds: { x: 100, y: 120, width: 360, height: 400 },
+          placement: 'viewport',
+          zIndex: WORKSPACE_LAYER_Z_INDEX.canvasMiddlePanel,
+          minimized: false,
+          maximized: false,
+        }}
+        maximizedBounds={{ x: 0, y: 52, width: 900, height: 700 }}
+        effectiveZIndex={WORKSPACE_LAYER_Z_INDEX.canvasMiddlePanel}
+        placementOptions={MODELESS_PLACEMENT_CATALOG}
+        canPlaceOnCanvas={false}
+        onFocus={vi.fn()}
+        onMove={vi.fn()}
+        onResize={vi.fn()}
+        onChangePlacement={vi.fn()}
+        onToggleMinimize={vi.fn()}
+        onToggleMaximize={vi.fn()}
+        onClose={vi.fn()}
+      >
+        <div>本文</div>
+      </UnifiedModelessWindowFrame>,
+    );
+
+    expect(html).toContain('data-modeless-window="true"');
+    expect(html).toContain('tabindex="-1"');
+
+    const src = fs.readFileSync(
+      path.join(process.cwd(), 'src/components/pure/UnifiedModelessWindowFrame.tsx'),
+      'utf8',
+    );
+    expect(src).toContain('tabIndex={-1}');
+    expect(src).toContain("event.key === 'Escape'");
+    expect(src).toContain('onClose(instance.id)');
+    const dropdownStart = src.indexOf('<UiDropdownMenu');
+    expect(dropdownStart).toBeGreaterThan(-1);
+    let braceDepth = 0;
+    let quote: string | null = null;
+    let dropdownBlock = '';
+    for (let i = dropdownStart; i < src.length; i += 1) {
+      const ch = src[i];
+      if (quote) {
+        if (ch === '\\') {
+          i += 1;
+          continue;
+        }
+        if (ch === quote) quote = null;
+        continue;
+      }
+      if (ch === '"' || ch === "'" || ch === '`') {
+        quote = ch;
+        continue;
+      }
+      if (ch === '{') braceDepth += 1;
+      else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+      else if (braceDepth === 0 && ch === '>') {
+        dropdownBlock = src.slice(dropdownStart, i + 1);
+        break;
+      }
+    }
+    expect(dropdownBlock).toContain('layer="foreground"');
+    expect(dropdownBlock).not.toContain('layer="middle"');
+    expect(src).toContain("option.value === 'canvas' && !canPlaceOnCanvas");
+    expect(src).not.toMatch(/<button\b|<select\b/);
+    expect(src).not.toMatch(/\b(window|document)\./);
+    expect(src).not.toMatch(/WORKSPACE_LAYER_Z_INDEX\.\w+\s*[+-]/);
+  });
+});

@@ -53,7 +53,13 @@ import {
   type ModelessWindowKind,
   type ModeSettingsVisibilityInput,
   type NodeDragDeltaInput,
+  type AnchoredPopoverLayoutInput,
+  type AnchoredPopoverPlacement,
   type OpenModelessWindowRequest,
+  POPOVER_MAX_VIEWPORT_HEIGHT_RATIO,
+  POPOVER_MIN_HEIGHT_PX,
+  POPOVER_TRIGGER_GAP_PX,
+  POPOVER_VIEWPORT_MARGIN_PX,
   RELATIVE_TEMPORAL_EXPRESSION_KIND_CATALOG,
   TEMPORAL_BOUND_KIND_CATALOG,
   TEMPORAL_EXPRESSION_KIND_CATALOG,
@@ -4509,6 +4515,392 @@ describe('D-33 WorkspaceFlowAndWindowPolicy (v1.5→v1.6 Rev.12 — REQ-104..107
           expect(moved.value[0]?.placement).toBe('dock-right');
           expect(cWin.value[0]?.placement).toBe('canvas');
         }
+      }
+    });
+  });
+
+  describe('Rev.19 (v2.7) — Anchored Popover Flip & Viewport Clamping (REQ-194)', () => {
+    it('[Confirmation] D33-V27-C01: exports canonical POPOVER_* layout constants', () => {
+      expect(POPOVER_VIEWPORT_MARGIN_PX).toBe(8);
+      expect(POPOVER_TRIGGER_GAP_PX).toBe(4);
+      expect(POPOVER_MIN_HEIGHT_PX).toBe(96);
+      expect(POPOVER_MAX_VIEWPORT_HEIGHT_RATIO).toBe(0.7);
+    });
+
+    it.each<{
+      placement: AnchoredPopoverPlacement;
+      expectedLeft: number;
+      expectedTop: number;
+    }>([
+      { placement: 'bottom-start', expectedLeft: 500, expectedTop: 408 },
+      { placement: 'bottom-end', expectedLeft: 360, expectedTop: 408 },
+      { placement: 'top-start', expectedLeft: 500, expectedTop: 136 },
+      { placement: 'top-end', expectedLeft: 360, expectedTop: 136 },
+    ])(
+      '[Confirmation] D33-V27-C02: computeAnchoredPopoverLayout places $placement without flipping when viewport has ample room',
+      ({ placement, expectedLeft, expectedTop }) => {
+        const res = policy.computeAnchoredPopoverLayout({
+          triggerRect: { left: 500, top: 360, width: 120, height: 44 },
+          popoverSize: { width: 260, height: 220 },
+          viewport: { width: 1280, height: 800 },
+          preferredPlacement: placement,
+        });
+        expect(res.ok).toBe(true);
+        if (!res.ok) return;
+        expect(res.value.resolvedPlacement).toBe(placement);
+        expect(res.value.flippedVertically).toBe(false);
+        expect(res.value.left).toBe(expectedLeft);
+        expect(res.value.top).toBe(expectedTop);
+        expect(res.value.maxWidth).toBe(1280 - POPOVER_VIEWPORT_MARGIN_PX * 2);
+        expect(res.value.maxHeight).toBeGreaterThanOrEqual(220);
+      },
+    );
+
+    it('[Confirmation] D33-V27-C03: flips bottom-start to top-start when trigger is near bottom edge', () => {
+      const res = policy.computeAnchoredPopoverLayout({
+        triggerRect: { left: 100, top: 756, width: 120, height: 44 },
+        popoverSize: { width: 240, height: 260 },
+        viewport: { width: 1280, height: 800 },
+        preferredPlacement: 'bottom-start',
+      });
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(res.value.resolvedPlacement).toBe('top-start');
+      expect(res.value.flippedVertically).toBe(true);
+      expect(res.value.top).toBe(492);
+      expect(res.value.top + 260).toBeLessThanOrEqual(800);
+    });
+
+    it('[Confirmation] D33-V27-C04: flips top-end to bottom-end when trigger is near top edge', () => {
+      const res = policy.computeAnchoredPopoverLayout({
+        triggerRect: { left: 900, top: 4, width: 100, height: 44 },
+        popoverSize: { width: 280, height: 240 },
+        viewport: { width: 1280, height: 800 },
+        preferredPlacement: 'top-end',
+      });
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(res.value.resolvedPlacement).toBe('bottom-end');
+      expect(res.value.flippedVertically).toBe(true);
+      expect(res.value.top).toBe(52);
+      expect(res.value.top + 240).toBeLessThanOrEqual(800);
+    });
+
+    it('[Confirmation] D33-V27-C05: clamps left coordinate horizontally at both right and left edges', () => {
+      const rightEdge = policy.computeAnchoredPopoverLayout({
+        triggerRect: { left: 1180, top: 80, width: 80, height: 44 },
+        popoverSize: { width: 300, height: 200 },
+        viewport: { width: 1280, height: 800 },
+        preferredPlacement: 'bottom-start',
+      });
+      expect(rightEdge.ok).toBe(true);
+      if (rightEdge.ok) {
+        expect(rightEdge.value.left).toBe(972);
+        expect(rightEdge.value.left + 300).toBeLessThanOrEqual(1280);
+      }
+
+      const leftEdge = policy.computeAnchoredPopoverLayout({
+        triggerRect: { left: 8, top: 80, width: 44, height: 44 },
+        popoverSize: { width: 300, height: 200 },
+        viewport: { width: 1280, height: 800 },
+        preferredPlacement: 'bottom-end',
+      });
+      expect(leftEdge.ok).toBe(true);
+      if (leftEdge.ok) {
+        expect(leftEdge.value.left).toBe(8);
+        expect(leftEdge.value.left).toBeGreaterThanOrEqual(0);
+      }
+    });
+
+    it('[Confirmation] D33-V27-C06: constrains width and left inside 375x812 mobile viewport', () => {
+      const res = policy.computeAnchoredPopoverLayout({
+        triggerRect: { left: 310, top: 10, width: 52, height: 44 },
+        popoverSize: { width: 420, height: 320 },
+        viewport: { width: 375, height: 812 },
+        preferredPlacement: 'bottom-end',
+      });
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(res.value.maxWidth).toBe(359);
+      expect(res.value.left).toBe(8);
+      expect(res.value.left + res.value.maxWidth).toBeLessThanOrEqual(375);
+    });
+
+    it('[Confirmation] D33-V27-C07: caps tall popover maxHeight by globalMaxHeight ratio and keeps inside viewport', () => {
+      const res = policy.computeAnchoredPopoverLayout({
+        triggerRect: { left: 100, top: 60, width: 100, height: 44 },
+        popoverSize: { width: 280, height: 900 },
+        viewport: { width: 1280, height: 800 },
+        preferredPlacement: 'bottom-start',
+      });
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(res.value.maxHeight).toBe(Math.floor(800 * POPOVER_MAX_VIEWPORT_HEIGHT_RATIO));
+      expect(res.value.top + res.value.maxHeight).toBeLessThanOrEqual(800);
+    });
+
+    it('[Confirmation] D33-V27-C08: respects explicit marginPx, gapPx, and maxHeightRatio overrides', () => {
+      const res = policy.computeAnchoredPopoverLayout({
+        triggerRect: { left: 200, top: 100, width: 100, height: 40 },
+        popoverSize: { width: 260, height: 500 },
+        viewport: { width: 1000, height: 800 },
+        preferredPlacement: 'bottom-start',
+        marginPx: 12,
+        gapPx: 8,
+        maxHeightRatio: 0.5,
+      });
+      expect(res.ok).toBe(true);
+      if (!res.ok) return;
+      expect(res.value.maxWidth).toBe(1000 - 24);
+      expect(res.value.top).toBe(148);
+      expect(res.value.maxHeight).toBeLessThanOrEqual(400);
+    });
+
+    it.each<{ label: string; input: AnchoredPopoverLayoutInput; expectedField: string }>([
+      {
+        label: 'viewport.width === 0',
+        input: {
+          triggerRect: { left: 10, top: 10, width: 40, height: 40 },
+          popoverSize: { width: 200, height: 150 },
+          viewport: { width: 0, height: 800 },
+          preferredPlacement: 'bottom-start',
+        },
+        expectedField: 'viewport',
+      },
+      {
+        label: 'viewport.height === -10',
+        input: {
+          triggerRect: { left: 10, top: 10, width: 40, height: 40 },
+          popoverSize: { width: 200, height: 150 },
+          viewport: { width: 1280, height: -10 },
+          preferredPlacement: 'bottom-start',
+        },
+        expectedField: 'viewport',
+      },
+      {
+        label: 'viewport.width === NaN',
+        input: {
+          triggerRect: { left: 10, top: 10, width: 40, height: 40 },
+          popoverSize: { width: 200, height: 150 },
+          viewport: { width: Number.NaN, height: 800 },
+          preferredPlacement: 'bottom-start',
+        },
+        expectedField: 'viewport',
+      },
+      {
+        label: 'viewport.height === Infinity',
+        input: {
+          triggerRect: { left: 10, top: 10, width: 40, height: 40 },
+          popoverSize: { width: 200, height: 150 },
+          viewport: { width: 1280, height: Number.POSITIVE_INFINITY },
+          preferredPlacement: 'bottom-start',
+        },
+        expectedField: 'viewport',
+      },
+      {
+        label: 'popoverSize.width === 0',
+        input: {
+          triggerRect: { left: 10, top: 10, width: 40, height: 40 },
+          popoverSize: { width: 0, height: 150 },
+          viewport: { width: 1280, height: 800 },
+          preferredPlacement: 'bottom-start',
+        },
+        expectedField: 'popoverSize',
+      },
+      {
+        label: 'popoverSize.height === -1',
+        input: {
+          triggerRect: { left: 10, top: 10, width: 40, height: 40 },
+          popoverSize: { width: 200, height: -1 },
+          viewport: { width: 1280, height: 800 },
+          preferredPlacement: 'bottom-start',
+        },
+        expectedField: 'popoverSize',
+      },
+      {
+        label: 'triggerRect.width === -1',
+        input: {
+          triggerRect: { left: 10, top: 10, width: -1, height: 40 },
+          popoverSize: { width: 200, height: 150 },
+          viewport: { width: 1280, height: 800 },
+          preferredPlacement: 'bottom-start',
+        },
+        expectedField: 'triggerRect',
+      },
+      {
+        label: 'triggerRect.left === NaN',
+        input: {
+          triggerRect: { left: Number.NaN, top: 10, width: 40, height: 40 },
+          popoverSize: { width: 200, height: 150 },
+          viewport: { width: 1280, height: 800 },
+          preferredPlacement: 'bottom-start',
+        },
+        expectedField: 'triggerRect',
+      },
+      {
+        label: 'triggerRect.top === Infinity',
+        input: {
+          triggerRect: { left: 10, top: Number.POSITIVE_INFINITY, width: 40, height: 40 },
+          popoverSize: { width: 200, height: 150 },
+          viewport: { width: 1280, height: 800 },
+          preferredPlacement: 'bottom-start',
+        },
+        expectedField: 'triggerRect',
+      },
+    ])(
+      '[Falsification #1/#2] D33-V27-F01: rejects non-finite or non-positive geometry ($label)',
+      ({ input, expectedField }) => {
+        const res = policy.computeAnchoredPopoverLayout(input);
+        expect(res.ok).toBe(false);
+        if (!res.ok) {
+          expect(res.error.code).toBe('INVALID_INPUT');
+          expect(res.error.field).toBe(expectedField);
+        }
+      },
+    );
+
+    it('[Falsification #2/#3] D33-V27-F02: rejects invalid placement/marginPx/gapPx/maxHeightRatio and accepts exact valid boundaries (0, 1)', () => {
+      const base: AnchoredPopoverLayoutInput = {
+        triggerRect: { left: 100, top: 100, width: 60, height: 40 },
+        popoverSize: { width: 200, height: 160 },
+        viewport: { width: 1280, height: 800 },
+        preferredPlacement: 'bottom-start',
+      };
+
+      const badCases: readonly { input: AnchoredPopoverLayoutInput; field: string }[] = [
+        {
+          input: { ...base, preferredPlacement: 'center' as AnchoredPopoverPlacement },
+          field: 'preferredPlacement',
+        },
+        { input: { ...base, marginPx: -1 }, field: 'marginPx' },
+        { input: { ...base, marginPx: Number.NaN }, field: 'marginPx' },
+        { input: { ...base, gapPx: -4 }, field: 'gapPx' },
+        { input: { ...base, maxHeightRatio: 0 }, field: 'maxHeightRatio' },
+        { input: { ...base, maxHeightRatio: -0.2 }, field: 'maxHeightRatio' },
+        { input: { ...base, maxHeightRatio: 1.01 }, field: 'maxHeightRatio' },
+        { input: { ...base, maxHeightRatio: Number.POSITIVE_INFINITY }, field: 'maxHeightRatio' },
+      ];
+
+      for (const c of badCases) {
+        const res = policy.computeAnchoredPopoverLayout(c.input);
+        expect(res.ok, c.field).toBe(false);
+        if (!res.ok) {
+          expect(res.error.code).toBe('INVALID_INPUT');
+          expect(res.error.field).toBe(c.field);
+        }
+      }
+
+      const boundaryOk = policy.computeAnchoredPopoverLayout({
+        ...base,
+        marginPx: 0,
+        gapPx: 0,
+        maxHeightRatio: 1,
+      });
+      expect(boundaryOk.ok).toBe(true);
+    });
+
+    it('[Falsification #2] D33-V27-F03: maintains strict viewport containment even on tiny 20x20 / 10x10 / 320x480 viewports', () => {
+      const tinyCases: readonly AnchoredPopoverLayoutInput[] = [
+        {
+          triggerRect: { left: 5, top: 5, width: 10, height: 10 },
+          popoverSize: { width: 300, height: 300 },
+          viewport: { width: 20, height: 20 },
+          preferredPlacement: 'bottom-start',
+          marginPx: 8,
+        },
+        {
+          triggerRect: { left: 2, top: 2, width: 6, height: 6 },
+          popoverSize: { width: 300, height: 300 },
+          viewport: { width: 10, height: 10 },
+          preferredPlacement: 'top-end',
+          marginPx: 8,
+        },
+        {
+          triggerRect: { left: 280, top: 440, width: 40, height: 40 },
+          popoverSize: { width: 360, height: 500 },
+          viewport: { width: 320, height: 480 },
+          preferredPlacement: 'bottom-end',
+        },
+      ];
+
+      for (const input of tinyCases) {
+        const res = policy.computeAnchoredPopoverLayout(input);
+        expect(res.ok).toBe(true);
+        if (!res.ok) continue;
+        const effectiveW = Math.min(input.popoverSize.width, res.value.maxWidth);
+        const effectiveH = Math.min(input.popoverSize.height, res.value.maxHeight);
+        expect(res.value.maxWidth).toBeGreaterThanOrEqual(1);
+        expect(res.value.maxHeight).toBeGreaterThanOrEqual(1);
+        expect(res.value.left).toBeGreaterThanOrEqual(0);
+        expect(res.value.left + effectiveW).toBeLessThanOrEqual(input.viewport.width);
+        expect(res.value.top).toBeGreaterThanOrEqual(0);
+        expect(res.value.top + effectiveH).toBeLessThanOrEqual(input.viewport.height);
+      }
+    });
+
+    it('[Falsification #2/#10] D33-V27-F04: strictly clamps offscreen triggers and oversized 2000x2000 popovers inside viewport', () => {
+      const offscreenTriggers = [
+        { left: -500, top: -300, width: 40, height: 40 },
+        { left: 3000, top: 2000, width: 40, height: 40 },
+      ];
+      for (const triggerRect of offscreenTriggers) {
+        const res = policy.computeAnchoredPopoverLayout({
+          triggerRect,
+          popoverSize: { width: 2000, height: 2000 },
+          viewport: { width: 1280, height: 800 },
+          preferredPlacement: 'bottom-start',
+        });
+        expect(res.ok).toBe(true);
+        if (!res.ok) continue;
+        const effectiveW = Math.min(2000, res.value.maxWidth);
+        const effectiveH = Math.min(2000, res.value.maxHeight);
+        expect(res.value.left).toBeGreaterThanOrEqual(0);
+        expect(res.value.left + effectiveW).toBeLessThanOrEqual(1280);
+        expect(res.value.top).toBeGreaterThanOrEqual(0);
+        expect(res.value.top + effectiveH).toBeLessThanOrEqual(800);
+      }
+    });
+
+    it('[Falsification #2] D33-V27-F05: handles flip tie-break without redundant flip and falls back to globalMaxHeight when both sides < 96px', () => {
+      // Exact tie: viewport 400, trigger top 180 height 40 -> above = 180 - 8 - 4 = 168, below = 400 - 220 - 8 - 4 = 168
+      const tieRes = policy.computeAnchoredPopoverLayout({
+        triggerRect: { left: 100, top: 180, width: 80, height: 40 },
+        popoverSize: { width: 220, height: 220 },
+        viewport: { width: 1280, height: 400 },
+        preferredPlacement: 'bottom-start',
+      });
+      expect(tieRes.ok).toBe(true);
+      if (tieRes.ok) {
+        expect(tieRes.value.flippedVertically).toBe(false);
+        expect(tieRes.value.resolvedPlacement).toBe('bottom-start');
+      }
+
+      // Strictly larger opposite side triggers flip
+      const flipRes = policy.computeAnchoredPopoverLayout({
+        triggerRect: { left: 100, top: 181, width: 80, height: 40 },
+        popoverSize: { width: 220, height: 220 },
+        viewport: { width: 1280, height: 400 },
+        preferredPlacement: 'bottom-start',
+      });
+      expect(flipRes.ok).toBe(true);
+      if (flipRes.ok) {
+        expect(flipRes.value.flippedVertically).toBe(true);
+        expect(flipRes.value.resolvedPlacement).toBe('top-start');
+      }
+
+      // Both sides < 96px (viewport height 200, trigger top 80 height 40 -> above=68, below=68) -> maxHeight falls back to globalMaxHeight=140
+      const narrowBoth = policy.computeAnchoredPopoverLayout({
+        triggerRect: { left: 100, top: 80, width: 80, height: 40 },
+        popoverSize: { width: 220, height: 200 },
+        viewport: { width: 1280, height: 200 },
+        preferredPlacement: 'bottom-start',
+      });
+      expect(narrowBoth.ok).toBe(true);
+      if (narrowBoth.ok) {
+        expect(narrowBoth.value.maxHeight).toBe(
+          Math.floor(200 * POPOVER_MAX_VIEWPORT_HEIGHT_RATIO),
+        );
+        expect(narrowBoth.value.top + narrowBoth.value.maxHeight).toBeLessThanOrEqual(200);
       }
     });
   });

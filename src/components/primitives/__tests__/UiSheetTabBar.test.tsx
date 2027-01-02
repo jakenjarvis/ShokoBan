@@ -205,3 +205,51 @@ describe('U-24 UiSheetTabBar (REQ-181, REQ-183, REQ-184)', () => {
     expect(src).not.toMatch(/window\.|document\.|localStorage|Date\.now|Math\.random/);
   });
 });
+
+describe('U-24 Rev.2 (v2.7) — Sheet Menus Foreground Portal Wiring (REQ-194, REQ-195)', () => {
+  it('[Confirmation / UXL1-03] U24-V27-C01..C03 / U24-V27-F01: both sheet context menu (⋯) and add-sheet menu use layer="foreground" and placement="top-start", preserving last-sheet protection, blank-rename guard, and pseudonym masking', () => {
+    const src = fs.readFileSync(
+      path.join(process.cwd(), 'src/components/primitives/UiSheetTabBar.tsx'),
+      'utf8',
+    );
+
+    const dropdownBlocks: string[] = [];
+    for (const match of src.matchAll(/<UiDropdownMenu\b/g)) {
+      const start = match.index ?? 0;
+      let braceDepth = 0;
+      let quote: string | null = null;
+      for (let i = start; i < src.length; i += 1) {
+        const ch = src[i];
+        if (quote) {
+          if (ch === '\\') {
+            i += 1;
+            continue;
+          }
+          if (ch === quote) quote = null;
+          continue;
+        }
+        if (ch === '"' || ch === "'" || ch === '`') {
+          quote = ch;
+          continue;
+        }
+        if (ch === '{') braceDepth += 1;
+        else if (ch === '}') braceDepth = Math.max(0, braceDepth - 1);
+        else if (braceDepth === 0 && ch === '>') {
+          dropdownBlocks.push(src.slice(start, i + 1));
+          break;
+        }
+      }
+    }
+    expect(dropdownBlocks).toHaveLength(2);
+    for (const block of dropdownBlocks) {
+      expect(block).toContain('layer="foreground"');
+      expect(block).toContain('placement="top-start"');
+      expect(block).not.toContain('layer="middle"');
+    }
+
+    // Blank rename guard & last-sheet deletion guard must remain intact
+    expect(src).toContain('renameDraft.trim()');
+    expect(src).toContain('disabled: isLastSheetProtected');
+    expect(src).not.toMatch(/\b(window|document)\./);
+  });
+});

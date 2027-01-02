@@ -2188,4 +2188,17 @@ Phase 2 再監査（10 / 10 Pass）で確定した `D-33 Rev.7`（[`D33-workspac
   - **Phase 7（White-Box Falsification・完了）**: 17 ケース（`WB-V26-01〜WB-V26-17`）— 初回 11 ケースに加え、実ブラウザ検証および実 PNG 全数目視検収の差戻ループを通じて、`StandaloneTopBar` 短縮ボタン `min-w-[44px]`・`createNewVault` `globalDataRef` 同期・`LandingPage`/`AppShell` 44px＆375px 横溢れ・WCAG コントラスト＆`nested-interactive`＆`label-content-name-mismatch`・`CanvasNodeCardAndOnNodeMenu` 外側 `max-w-full` 幅潰れ・`UiGlobalMessageDock` モバイル 19px 折り返し＆`AppShell` 非重複余白・`qualityMetrics.ts` 非ズーム依存 `offsetWidth` ノードカード潰れ検知をすべて検出・根治。
 - **最終検証・検収ステータス**: **検収済（ローカル全 4 ゲート通過・全 134 テストファイル / 2,080 テスト 100% 合格・統合 `ShokoBan CI` commit `5ef7b6dbc9a787aeaf7f726de62e90a89033a13c` / Run `53278620928` 全 3 ジョブ `success`・Playwright 28/28 全 Pass・全視覚/A11y/仮名漏洩/通信エラー 0 違反・AI 実 PNG 目視確認 0 崩れ・Phase 10 全 56 行検収 Pass・Phase 11 原本仕様書統合完了）**
 
+---
+
+### 42. v2.7 全ポップアップ・メニュー・シート・ノード操作・モーダル実ブラウザ網羅検証（`M-08`）＆ 共通オーバーレイ表示構造根治（`REQ-194〜REQ-197`）
+
+- **詳細テスト設計書**: [`docs/test-designs/v27-popup-sweep-and-overlay-remediation.md`](./test-designs/v27-popup-sweep-and-overlay-remediation.md)
+- **対応 CHANGE 仕様**: [`docs/changes/CHANGE-v2.7-popup-sweep-and-overlay-remediation.md`](./changes/CHANGE-v2.7-popup-sweep-and-overlay-remediation.md)（`AC-01〜AC-08`） / [`docs/changes/CHANGE-v2.7-popup-sweep-and-overlay-remediation-ux-ui.md`](./changes/CHANGE-v2.7-popup-sweep-and-overlay-remediation-ux-ui.md)（5 領域 UX ジャーニー・全 56 件影響インベントリ・7 カテゴリ全 60 実ブラウザシナリオ・新設 `M-08` メトリクス）
+- **対象 SSOT（Phase 2 再監査 11/11 Pass・全 91 部品確定ロック）**: `D-33 Rev.19`, `U-18 Rev.2`, `U-22 Rev.2`, `U-24 Rev.2`, `U-11 Rev.5`
+- **テスト設計進捗**:
+  - **Phase 4A（Confirmation テスト設計・完了）**: 28 ケース（`D33-V27-C01〜C08`, `U18-V27-C01〜C07`, `U22-V27-C01〜C04`, `U24-V27-C01〜C03`, `U11-V27-C01〜C03`, `V27-E2E-C01〜C03`）— 既存テスト分析・状態遷移表・`AC-01〜AC-08` トレーサビリティ確定・Missing Requirements 0 件。
+  - **Phase 4B（Black-Box Falsification テスト設計・完了）**: 22 ケース（`D33-V27-F01〜F05`, `U18-V27-F01〜F05`, `U22-V27-F01〜F03`, `U24-V27-F01`, `U11-V27-F01〜F03`, `V27-E2E-F01〜F05`）— 11 項目エッジケース全数監査・外部コンテキスト除外境界明記・`M-08a〜e` 違反検知・`security_spec.md` 非回帰・Mutation Testing 10 主要欠陥ミュータント殺傷確認済。
+  - **Phase 4C（UX/UI 検証テスト＆チェックリスト設計・完了）**: 5 層自動 UX/UI マトリクス（層 1: 純粋 UI 5 部品 `U-18`/`U-22`/`U-24`/`U-25`/`U-11`×8 状態 `UXL1-01〜05` / 層 2: 対象全親コンテナ・モーダレス・モーダル 100% 実配線 `UXL2-01〜10` / 層 3: 全 5 領域 UX ジャーニー `UXL3-01〜05` / 層 4: `[UI/PURE-COMPONENT]`・`[HARDCODE/Z-INDEX]`・`UiDrawerPanel` 必須 `layer` 全 6 箇所含む 8 種機械 `grep` 監査 `UXL4-01〜08` / 層 5: 100% 合成データ限定 Playwright 全 60 シナリオ［既存 28＋新規 32：`popup` 12 / `sheet` 5 / `node-overlay` 15］`UXL5-01〜60`×新設 **`M-08`（Popup/Overlay Visibility & Anti-Clipping Guard：`M-08a` 実在＆非潰れ `>= 80×40px`、`M-08b` 祖先 `overflow` 交差可視率 `>= 0.98`、`M-08c` ビューポート 4 辺収容、`M-08d` `elementFromPoint` 非遮蔽ヒットテスト、`M-08e` 閉鎖後消失＆残骸ゼロ＋ノードアクションバー ⇄ ズーム HUD 非重複）**＋7 カテゴリ 60 件統合 `schemaVersion: 2` 公開ギャラリー仕様）＋ Phase 0C 全 56 行 1 対 1 検収チェックリスト＋新規 32 シナリオ実 PNG 目視確認表＋横断品質 10 項目（`UXQ-01〜10`）＋対象テスト 10 ファイル確定済。
+
+
 

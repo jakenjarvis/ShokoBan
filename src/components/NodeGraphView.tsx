@@ -2234,8 +2234,9 @@ export const NodeGraphView: React.FC<NodeGraphViewProps> = ({
       {visibility.showNodeActionBar && selectedNode ? (
         <div
           data-canvas-overlay="true"
+          data-testid="node-context-action-bar"
           style={{ zIndex: WORKSPACE_LAYER_Z_INDEX.canvasMiddleHud }}
-          className="pointer-events-auto absolute bottom-3 left-1/2 flex w-fit max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center gap-1.5 rounded-lg border border-slate-300 bg-white/95 px-3 py-2 shadow-xl backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95"
+          className="pointer-events-auto absolute bottom-16 left-3 right-3 sm:left-1/2 sm:right-auto sm:w-fit sm:-translate-x-1/2 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-1.5 rounded-lg border border-slate-300 bg-white/95 px-3 py-2 shadow-xl backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95"
         >
           <div className="mr-1 max-w-[200px] min-w-0">
             <HumanFirstEntityTitle
@@ -2278,6 +2279,7 @@ export const NodeGraphView: React.FC<NodeGraphViewProps> = ({
       <UiDrawerPanel
         open={visibility.showNodeListDrawer}
         side="bottom"
+        layer="middle"
         title={`全ノード・主張・接続一覧（${nodes.length}ノード / ${edges.length}接続）`}
         onClose={() => setActiveDrawer('none')}
       >
@@ -2320,6 +2322,7 @@ export const NodeGraphView: React.FC<NodeGraphViewProps> = ({
       <UiDrawerPanel
         open={visibility.showAuditDrawer}
         side="bottom"
+        layer="middle"
         title={`立証構造の自動監査（要確認 ${auditItems.length} 件）`}
         onClose={() => setActiveDrawer('none')}
       >
@@ -2355,6 +2358,7 @@ export const NodeGraphView: React.FC<NodeGraphViewProps> = ({
       <UiDrawerPanel
         open={visibility.showChecklistAiDrawer}
         side="bottom"
+        layer="middle"
         title="証拠収集チェックリスト・e-Gov法令検索・BYO-AI検証"
         headerActions={
           <UiButton

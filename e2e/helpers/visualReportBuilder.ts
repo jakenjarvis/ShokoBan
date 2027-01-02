@@ -2,7 +2,85 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { QualityMetricsSnapshot } from './qualityMetrics';
 
-export type VisualCaseCategory = 'standalone' | 'workspace' | 'overlay' | 'quality';
+export type VisualCaseCategory =
+  | 'standalone'
+  | 'workspace'
+  | 'overlay'
+  | 'quality'
+  | 'popup'
+  | 'sheet'
+  | 'node-overlay';
+
+export const BASELINE_VISUAL_CASE_IDS: readonly string[] = [
+  'standalone-landing-pc-light',
+  'standalone-landing-pc-dark',
+  'standalone-landing-mobile-light',
+  'standalone-landing-mobile-dark-lg',
+  'standalone-help-pc-light',
+  'standalone-help-mobile-dark',
+  'standalone-gate-create-pc-light',
+  'standalone-gate-create-mobile-dark',
+  'standalone-guest-share-pc-light',
+  'standalone-guest-share-mobile-dark',
+  'workspace-empty-graph-pc-light',
+  'workspace-demo-graph-pc-light',
+  'workspace-demo-graph-pc-dark-lg',
+  'workspace-demo-timeline-pc-light',
+  'workspace-demo-evidence-pc-light',
+  'workspace-demo-payments-pc-light',
+  'workspace-demo-law-ai-pc-light',
+  'workspace-demo-output-pc-light',
+  'workspace-demo-cross-pseudonyms-pc-light',
+  'workspace-demo-settings-pc-light',
+  'workspace-demo-global-vault-pc-dark',
+  'overlay-ai-consultant-pc-light',
+  'overlay-global-search-pc-light',
+  'overlay-modeless-editor-pc-light',
+  'overlay-header-dropdown-pc-light',
+  'overlay-mobile-drawer-light',
+  'quality-live-pseudonym-pc-light',
+  'quality-mobile-workspace-dark-lg',
+];
+
+export const POPUP_SWEEP_CASE_IDS: readonly string[] = [
+  'popup-standalone-fontsize-pc-light',
+  'popup-standalone-fontsize-mobile-dark',
+  'popup-header-name-display-pc-light',
+  'popup-header-reauth-and-autolock-pc-light',
+  'popup-header-workspace-and-menu-pc-light',
+  'popup-header-settings-pc-dark',
+  'popup-sidebar-workspace-switcher-pc-light',
+  'popup-graph-add-and-filter-pc-light',
+  'popup-graph-workbench-and-tools-pc-light',
+  'popup-canvas-help-popover-pc-light',
+  'popup-timeline-and-actor-menus-pc-light',
+  'popup-ai-pseudonym-popover-pc-light',
+  'sheet-context-menu-pc-light',
+  'sheet-add-menu-pc-light',
+  'sheet-add-and-switch-all-categories-pc-dark',
+  'sheet-page-tab-open-and-close-pc-light',
+  'sheet-add-menu-mobile-light',
+  'node-click-action-bar-pc-light',
+  'node-click-action-bar-mobile-dark',
+  'node-oncard-connections-window-pc-light',
+  'node-oncard-detail-window-pc-light',
+  'node-oncard-flag-window-pc-light',
+  'node-dblclick-full-editor-pc-light',
+  'node-edge-click-editor-pc-light',
+  'node-modeless-placement-menu-pc-light',
+  'node-bottom-drawers-all-three-pc-light',
+  'modal-create-workspace-pc-light',
+  'modal-workspace-deep-copy-pc-light',
+  'modal-privacy-cover-pc-dark',
+  'modal-trash-permanent-delete-pc-light',
+  'modal-mobile-quick-register-drawer-light',
+  'modal-message-dock-and-face-to-face-pc-light',
+];
+
+export const ALL_VISUAL_CASE_IDS: readonly string[] = [
+  ...BASELINE_VISUAL_CASE_IDS,
+  ...POPUP_SWEEP_CASE_IDS,
+];
 
 export interface VisualCaseRecordV2 {
   readonly id: string;
@@ -80,6 +158,24 @@ export const VISUAL_CATEGORY_META: ReadonlyArray<{
     description:
       'ライブ仮名モードでのダミー実名非露出確認およびモバイル幅・ダーク・最大文字サイズ（19px）の検証結果です。',
   },
+  {
+    id: 'popup',
+    heading: 'メニュー・ポップオーバー網羅検証',
+    description:
+      '最上部ヘッダー全メニュー・サイドバー切替・関係マップ/時系列/人物相関の各種メニュー・操作ガイド・AI相談確認パネルの表示確認です。',
+  },
+  {
+    id: 'sheet',
+    heading: '最下部シートタブ・追加メニュー操作',
+    description:
+      '最下部シートタブの操作メニュー・シート追加メニュー・各カテゴリシート切替・一時専門ページタブ開閉の PC / モバイル確認です。',
+  },
+  {
+    id: 'node-overlay',
+    heading: 'ノード操作・小窓・各種モーダル',
+    description:
+      'ノードクリック操作バー・ノード上3アイコン小窓・完全編集・関係線編集・窓配置メニュー・下部ドロワー・確認モーダル群の検証結果です。',
+  },
 ];
 
 export function escapeHtml(value: string): string {
@@ -108,6 +204,9 @@ export function buildVisualManifestV2(
     workspace: { total: 0, passed: 0, failed: 0, skipped: 0 },
     overlay: { total: 0, passed: 0, failed: 0, skipped: 0 },
     quality: { total: 0, passed: 0, failed: 0, skipped: 0 },
+    popup: { total: 0, passed: 0, failed: 0, skipped: 0 },
+    sheet: { total: 0, passed: 0, failed: 0, skipped: 0 },
+    'node-overlay': { total: 0, passed: 0, failed: 0, skipped: 0 },
   };
 
   let passedCount = 0;
@@ -194,13 +293,18 @@ function renderCaseCard(item: VisualCaseRecordV2): string {
   </a>`
     : '<p class="card-meta">スクリーンショット未撮影（前提ステップ失敗によりスキップ）</p>';
 
+  const popupMetaPart =
+    item.metrics.popupCheckCount > 0
+      ? ` ・ ポップアップ検証 ${item.metrics.popupCheckCount}件（異常 ${item.metrics.popupViolationCount}件）`
+      : '';
+
   return `<article class="card ${isPass ? 'card-pass' : 'card-fail'}" data-case-id="${escapeHtml(item.id)}">
   <div class="card-head">
     <h3 class="card-title">${escapeHtml(item.title)}</h3>
     <span class="status-tag" style="${badgeStyle}">${badgeLabel}</span>
   </div>
   <p class="card-meta">
-    ${item.viewport.width}×${item.viewport.height} ・ ${themeLabel} ・ 文字 ${fontLabel} ・ 横はみ出し ${item.metrics.horizontalOverflowPx}px ・ A11y重大 ${item.metrics.axeCriticalCount + item.metrics.axeSeriousCount}件
+    ${item.viewport.width}×${item.viewport.height} ・ ${themeLabel} ・ 文字 ${fontLabel} ・ 横はみ出し ${item.metrics.horizontalOverflowPx}px ・ A11y重大 ${item.metrics.axeCriticalCount + item.metrics.axeSeriousCount}件${popupMetaPart}
   </p>
   ${errorListHtml}
   ${shotHtml}

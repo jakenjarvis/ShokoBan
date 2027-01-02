@@ -1079,6 +1079,7 @@ export const AiConsultantPanel: React.FC<AiConsultantPanelProps> = ({
       <UiDrawerPanel
         open={open}
         side="right"
+        layer="middle"
         title="AI相談・整理"
         subtitle="e-Gov連携"
         widthPx={panelWidthPx}

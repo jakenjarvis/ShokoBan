@@ -145,3 +145,155 @@ describe('U-18 UiDropdownMenu & UiPopoverPanel (REQ-181, REQ-186)', () => {
     expect(src).not.toMatch(/window\.|document\.|localStorage|Date\.now|Math\.random/);
   });
 });
+
+describe('U-18 Rev.2 (v2.7) — Portal Rendering, D-33 Flip/Clamp, Escape & Purity (REQ-194)', () => {
+  it('[Confirmation / UXL1-01] U18-V27-C01 / C02 / C03: renders data-popover-layer / placement / backdrop with identical z-index (no zIndex - 1 arithmetic) and backdrop before panel', () => {
+    const fgMenuHtml = renderToStaticMarkup(
+      <UiDropdownMenu
+        triggerLabel="操作"
+        triggerAriaLabel="操作メニュー"
+        triggerVariant="secondary"
+        triggerSize="sm"
+        items={SAMPLE_ITEMS}
+        placement="top-start"
+        layer="foreground"
+        open={true}
+        onOpenChange={vi.fn()}
+        menuTestId="fg-menu"
+      />,
+    );
+    expect(fgMenuHtml).toContain('data-popover-layer="foreground"');
+    expect(fgMenuHtml).toContain('data-popover-placement="top-start"');
+    expect(fgMenuHtml).toContain('data-popover-backdrop="true"');
+    expect(fgMenuHtml).toContain(`z-index:${WORKSPACE_LAYER_Z_INDEX.foregroundGlobalPopover}`);
+    expect(fgMenuHtml).not.toContain(
+      `z-index:${WORKSPACE_LAYER_Z_INDEX.foregroundGlobalPopover - 1}`,
+    );
+    const backdropIdx = fgMenuHtml.indexOf('data-popover-backdrop="true"');
+    const menuIdx = fgMenuHtml.indexOf('role="menu"');
+    expect(backdropIdx).toBeGreaterThan(-1);
+    expect(menuIdx).toBeGreaterThan(backdropIdx);
+
+    const midPanelHtml = renderToStaticMarkup(
+      <UiPopoverPanel
+        open={true}
+        onOpenChange={vi.fn()}
+        trigger={<span>絞り込み</span>}
+        panelTitle="絞り込みパネル"
+        placement="bottom-start"
+        layer="middle"
+        panelTestId="mid-panel"
+      >
+        <div>内容</div>
+      </UiPopoverPanel>,
+    );
+    expect(midPanelHtml).toContain('data-popover-layer="middle"');
+    expect(midPanelHtml).toContain('data-popover-placement="bottom-start"');
+    expect(midPanelHtml).toContain('data-popover-backdrop="true"');
+    expect(midPanelHtml).toContain(`z-index:${WORKSPACE_LAYER_Z_INDEX.canvasMiddlePopover}`);
+    expect(midPanelHtml).not.toContain(
+      `z-index:${WORKSPACE_LAYER_Z_INDEX.canvasMiddlePopover - 1}`,
+    );
+    const panelBackdropIdx = midPanelHtml.indexOf('data-popover-backdrop="true"');
+    const sectionIdx = midPanelHtml.indexOf('data-testid="mid-panel"');
+    expect(panelBackdropIdx).toBeGreaterThan(-1);
+    expect(sectionIdx).toBeGreaterThan(panelBackdropIdx);
+  });
+
+  it('[Confirmation / UXL1-01 / UXL1-04] U18-V27-C04..C07: U-18 uses createPortal(ownerDocument.body), D-33 computeAnchoredPopoverLayout, defaultView resize/scroll tracking, Escape stopPropagation & focus restoration, and UiHelpPopover inherits it', async () => {
+    const src = fs.readFileSync(
+      path.join(process.cwd(), 'src/components/primitives/UiDropdownMenu.tsx'),
+      'utf8',
+    );
+    expect(src).toContain('createPortal');
+    expect(src).toContain('ownerDocument');
+    expect(src).toContain('defaultView');
+    expect(src).toContain('computeAnchoredPopoverLayout');
+    expect(src).toContain('data-popover-portal="true"');
+    expect(src).toContain('data-popover-backdrop="true"');
+    expect(src).toContain('data-popover-layer');
+    expect(src).toContain('data-popover-placement');
+    expect(src).toContain("'resize'");
+    expect(src).toContain("'scroll'");
+    expect(src).toContain('removeEventListener');
+    expect(src).toContain('stopPropagation');
+    expect(src).toContain('.focus()');
+
+    // UXL1-04: UiHelpPopover delegates to UiPopoverPanel (inherits portal & data-popover-* attributes)
+    const { UiHelpPopover } = await import('../UiFeedbackPrimitives');
+    const helpHtml = renderToStaticMarkup(
+      <UiHelpPopover
+        title="キャンバス操作ガイド"
+        ariaLabel="キャンバス操作ガイド"
+        items={[{ shortcutOrGesture: 'ホイール', description: '拡大縮小できます。' }]}
+        placement="bottom-end"
+        layer="middle"
+        testId="help-pop"
+      />,
+    );
+    expect(helpHtml).toContain('aria-label="キャンバス操作ガイド"');
+    expect(helpHtml).toContain('aria-expanded="false"');
+  });
+
+  it('[Falsification #1/#3/#6/#10/#11] U18-V27-F01..F05: handles SSR zero-rect fallback without NaNpx, empty/disabled states, XSS & 100 items, zero z-index arithmetic, and strict pure-component boundary', () => {
+    const xssAndLargeItems: UiDropdownMenuItem[] = [
+      {
+        id: 'xss',
+        label: '<script>alert(1)</script>',
+        description: 'A'.repeat(120),
+        onSelect: vi.fn(),
+      },
+      ...Array.from({ length: 100 }, (_, i) => ({
+        id: `item-${i}`,
+        label: `項目 ${i + 1}`,
+        disabled: i === 0,
+        onSelect: vi.fn(),
+      })),
+    ];
+
+    const largeHtml = renderToStaticMarkup(
+      <UiDropdownMenu
+        triggerLabel="大量項目"
+        triggerAriaLabel="大量項目メニュー"
+        triggerVariant="secondary"
+        triggerSize="sm"
+        items={xssAndLargeItems}
+        placement="bottom-start"
+        layer="foreground"
+        open={true}
+        closeOnSelect={false}
+        onOpenChange={vi.fn()}
+      />,
+    );
+    expect(largeHtml).not.toContain('NaNpx');
+    expect(largeHtml).not.toContain('<script>alert(1)</script>');
+    expect(largeHtml).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(largeHtml).toContain('overflow-y-auto');
+    expect(largeHtml).toContain('overscroll-contain');
+    expect(largeHtml).toContain('[overflow-wrap:anywhere]');
+    expect(largeHtml).toContain('項目 100');
+
+    const emptyHtml = renderToStaticMarkup(
+      <UiDropdownMenu
+        triggerLabel="空"
+        triggerAriaLabel="空メニュー"
+        triggerVariant="secondary"
+        triggerSize="sm"
+        items={[]}
+        placement="bottom-start"
+        layer="middle"
+        open={true}
+      />,
+    );
+    expect(emptyHtml).toContain('選択できる項目がありません');
+
+    const src = fs.readFileSync(
+      path.join(process.cwd(), 'src/components/primitives/UiDropdownMenu.tsx'),
+      'utf8',
+    );
+    expect(src).not.toMatch(/\b(window|document)\./);
+    expect(src).not.toMatch(/zIndex\s*-\s*1|WORKSPACE_LAYER_Z_INDEX\.\w+\s*[+-]/);
+    expect(src).not.toContain('rounded-full');
+    expect(src).not.toMatch(/REQ-\d+|U-\d+|D-\d+|M-0[1-8]/);
+  });
+});

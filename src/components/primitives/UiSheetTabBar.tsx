@@ -378,8 +378,8 @@ export function UiSheetTabBar({
                   triggerSize="sm"
                   triggerIcon={<MoreHorizontal className="h-3.5 w-3.5" aria-hidden="true" />}
                   items={sheetMenuItems}
-                  placement="top-end"
-                  layer="middle"
+                  placement="top-start"
+                  layer="foreground"
                   menuWidthClassName="w-52"
                 />
               </div>
@@ -396,7 +396,7 @@ export function UiSheetTabBar({
             triggerIcon={<Plus className="h-3.5 w-3.5" aria-hidden="true" />}
             items={addSheetItems}
             placement="top-start"
-            layer="middle"
+            layer="foreground"
             menuWidthClassName="w-72"
             triggerTestId="sheet-add-trigger"
           />

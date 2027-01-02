@@ -481,6 +481,21 @@ export const OutputAndShareView: React.FC<OutputAndShareViewProps> = ({
   const [presentPassBusy, setPresentPassBusy] = useState(false);
   const [presentPassError, setPresentPassError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!presentMode) return;
+    const handlePresentKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !event.defaultPrevented) {
+        event.preventDefault();
+        setPresentRevealPromptOpen(false);
+        setPresentMode(false);
+      }
+    };
+    window.addEventListener('keydown', handlePresentKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handlePresentKeyDown);
+    };
+  }, [presentMode]);
+
   const handlePresentationTogglePseudonym = () => {
     setPresentPassError(null);
     if (!livePseudonymMode) {
@@ -2924,8 +2939,20 @@ export const OutputAndShareView: React.FC<OutputAndShareViewProps> = ({
       {/* Face-to-Face Presentation Mode Overlay with Live Pseudonym & Instant Lock */}
       {presentMode && (
         <div
-          style={{ zIndex: WORKSPACE_LAYER_Z_INDEX.modal }}
-          className="fixed inset-0 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-6 sm:p-10 overflow-y-auto"
+          role="dialog"
+          aria-modal="true"
+          aria-label="対面相談プレゼン"
+          data-testid="face-to-face-overlay"
+          tabIndex={-1}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              event.stopPropagation();
+              setPresentRevealPromptOpen(false);
+              setPresentMode(false);
+            }
+          }}
+          style={{ zIndex: WORKSPACE_LAYER_Z_INDEX.foregroundModal }}
+          className="fixed inset-0 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-6 sm:p-10 overflow-y-auto outline-none"
         >
           <div className="max-w-4xl mx-auto space-y-6">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">

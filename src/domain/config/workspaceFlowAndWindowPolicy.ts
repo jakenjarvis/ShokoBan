@@ -7,6 +7,9 @@ import type { DomainErrorCode, OperationMode, Result } from '../common/contracts
 import {
   type ActionPreconditionInput,
   type ActionPreconditionResult,
+  type AnchoredPopoverLayout,
+  type AnchoredPopoverLayoutInput,
+  type AnchoredPopoverPlacement,
   type AppSurfaceId,
   type AppTopPage,
   CANVAS_DEFAULT_ZOOM,
@@ -76,6 +79,10 @@ import {
   type NodeDragPositionResult,
   type OpenModelessWindowRequest,
   type OverviewPresentationSpec,
+  POPOVER_MAX_VIEWPORT_HEIGHT_RATIO,
+  POPOVER_MIN_HEIGHT_PX,
+  POPOVER_TRIGGER_GAP_PX,
+  POPOVER_VIEWPORT_MARGIN_PX,
   type ResolvedPerspectiveSvgThemeTokens,
   type ScenarioRecommendation,
   type ScreenFormDisclosure,
@@ -3536,7 +3543,183 @@ export function createWorkspaceFlowAndWindowPolicy(): WorkspaceFlowAndWindowPoli
     },
 
     resolveModelessWindowLaunchPlacement,
+    computeAnchoredPopoverLayout,
   };
+}
+
+const VALID_ANCHORED_POPOVER_PLACEMENTS = new Set<AnchoredPopoverPlacement>([
+  'bottom-start',
+  'bottom-end',
+  'top-start',
+  'top-end',
+]);
+
+function isFiniteNonNegativeNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function computeAnchoredPopoverLayout(
+  input: AnchoredPopoverLayoutInput,
+): Result<AnchoredPopoverLayout> {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return err('INVALID_INPUT', 'Popover layout input must be an object.', { field: 'input' });
+  }
+
+  const triggerRect = input.triggerRect;
+  if (
+    !triggerRect ||
+    typeof triggerRect !== 'object' ||
+    Array.isArray(triggerRect) ||
+    typeof triggerRect.left !== 'number' ||
+    !Number.isFinite(triggerRect.left) ||
+    typeof triggerRect.top !== 'number' ||
+    !Number.isFinite(triggerRect.top) ||
+    !isFiniteNonNegativeNumber(triggerRect.width) ||
+    !isFiniteNonNegativeNumber(triggerRect.height)
+  ) {
+    return err(
+      'INVALID_INPUT',
+      'triggerRect must have finite left/top and non-negative finite width/height.',
+      { field: 'triggerRect' },
+    );
+  }
+
+  const popoverSize = input.popoverSize;
+  if (
+    !popoverSize ||
+    typeof popoverSize !== 'object' ||
+    Array.isArray(popoverSize) ||
+    !isFinitePositiveNumber(popoverSize.width) ||
+    !isFinitePositiveNumber(popoverSize.height)
+  ) {
+    return err('INVALID_INPUT', 'popoverSize must have positive finite width and height.', {
+      field: 'popoverSize',
+    });
+  }
+
+  const viewport = input.viewport;
+  if (
+    !viewport ||
+    typeof viewport !== 'object' ||
+    Array.isArray(viewport) ||
+    !isFinitePositiveNumber(viewport.width) ||
+    !isFinitePositiveNumber(viewport.height)
+  ) {
+    return err('INVALID_INPUT', 'viewport must have positive finite width and height.', {
+      field: 'viewport',
+    });
+  }
+
+  if (
+    typeof input.preferredPlacement !== 'string' ||
+    !VALID_ANCHORED_POPOVER_PLACEMENTS.has(input.preferredPlacement)
+  ) {
+    return err('INVALID_INPUT', 'Unsupported AnchoredPopoverPlacement.', {
+      field: 'preferredPlacement',
+    });
+  }
+
+  const margin = input.marginPx ?? POPOVER_VIEWPORT_MARGIN_PX;
+  if (!isFiniteNonNegativeNumber(margin)) {
+    return err('INVALID_INPUT', 'marginPx must be a non-negative finite number.', {
+      field: 'marginPx',
+    });
+  }
+
+  const gap = input.gapPx ?? POPOVER_TRIGGER_GAP_PX;
+  if (!isFiniteNonNegativeNumber(gap)) {
+    return err('INVALID_INPUT', 'gapPx must be a non-negative finite number.', {
+      field: 'gapPx',
+    });
+  }
+
+  const ratio = input.maxHeightRatio ?? POPOVER_MAX_VIEWPORT_HEIGHT_RATIO;
+  if (typeof ratio !== 'number' || !Number.isFinite(ratio) || ratio <= 0 || ratio > 1) {
+    return err('INVALID_INPUT', 'maxHeightRatio must be a finite number in (0, 1].', {
+      field: 'maxHeightRatio',
+    });
+  }
+
+  const maxWidth = Math.max(1, Math.floor(viewport.width - margin * 2));
+  const effectiveWidth = Math.min(popoverSize.width, maxWidth);
+
+  const viewportMaxHeight = Math.max(1, Math.floor(viewport.height - margin * 2));
+  const ratioCapHeight = Math.max(
+    Math.min(POPOVER_MIN_HEIGHT_PX, viewportMaxHeight),
+    Math.floor(viewport.height * ratio),
+  );
+  const globalMaxHeight = Math.min(viewportMaxHeight, ratioCapHeight);
+
+  const triggerBottom = triggerRect.top + triggerRect.height;
+  const spaceBelow = Math.max(0, Math.floor(viewport.height - margin - (triggerBottom + gap)));
+  const spaceAbove = Math.max(0, Math.floor(triggerRect.top - gap - margin));
+  const desiredHeight = Math.min(popoverSize.height, globalMaxHeight);
+
+  const prefersBottom = input.preferredPlacement.startsWith('bottom-');
+  const horizontalAlign = input.preferredPlacement.endsWith('-end') ? 'end' : 'start';
+
+  let resolvedVertical: 'bottom' | 'top';
+  let flippedVertically: boolean;
+  if (prefersBottom) {
+    if (spaceBelow >= desiredHeight || spaceBelow >= spaceAbove) {
+      resolvedVertical = 'bottom';
+      flippedVertically = false;
+    } else {
+      resolvedVertical = 'top';
+      flippedVertically = true;
+    }
+  } else {
+    if (spaceAbove >= desiredHeight || spaceAbove >= spaceBelow) {
+      resolvedVertical = 'top';
+      flippedVertically = false;
+    } else {
+      resolvedVertical = 'bottom';
+      flippedVertically = true;
+    }
+  }
+
+  const resolvedPlacement: AnchoredPopoverPlacement = `${resolvedVertical}-${horizontalAlign}`;
+  const availableSideSpace = resolvedVertical === 'bottom' ? spaceBelow : spaceAbove;
+  const minUsableHeight = Math.min(POPOVER_MIN_HEIGHT_PX, globalMaxHeight);
+  const maxHeight =
+    availableSideSpace >= minUsableHeight
+      ? Math.min(globalMaxHeight, availableSideSpace)
+      : globalMaxHeight;
+  const effectiveHeight = Math.min(popoverSize.height, maxHeight);
+
+  const rawTop =
+    resolvedVertical === 'bottom' ? triggerBottom + gap : triggerRect.top - gap - effectiveHeight;
+  const hardMaxTop = Math.max(0, Math.floor(viewport.height - effectiveHeight));
+  const minTop = Math.min(margin, hardMaxTop);
+  const maxTop = Math.min(hardMaxTop, Math.max(minTop, viewport.height - margin - effectiveHeight));
+  const top = Math.max(
+    0,
+    Math.min(hardMaxTop, Math.round(Math.min(maxTop, Math.max(minTop, rawTop)))),
+  );
+
+  const rawLeft =
+    horizontalAlign === 'start'
+      ? triggerRect.left
+      : triggerRect.left + triggerRect.width - effectiveWidth;
+  const hardMaxLeft = Math.max(0, Math.floor(viewport.width - effectiveWidth));
+  const minLeft = Math.min(margin, hardMaxLeft);
+  const maxLeft = Math.min(
+    hardMaxLeft,
+    Math.max(minLeft, viewport.width - margin - effectiveWidth),
+  );
+  const left = Math.max(
+    0,
+    Math.min(hardMaxLeft, Math.round(Math.min(maxLeft, Math.max(minLeft, rawLeft)))),
+  );
+
+  return ok({
+    left,
+    top,
+    maxHeight,
+    maxWidth,
+    resolvedPlacement,
+    flippedVertically,
+  });
 }
 
 const VALID_CANVAS_PERSPECTIVE_MODES = new Set<string>(['relation', 'timeline', 'actor', 'claims']);
