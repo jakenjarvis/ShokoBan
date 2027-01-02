@@ -919,7 +919,7 @@ export function TimelinePerspectiveView({
                           data-range-kind={band.rangeKind}
                           role="button"
                           tabIndex={0}
-                          aria-label={`${band.item.title}（${band.rangeLabel}）を選択`}
+                          aria-label={`${band.item.title} ${band.rangeLabel} を選択`}
                           onClick={() => onSelectItem(band.item.id)}
                           onDoubleClick={() => onEditItem(band.item.id)}
                           onKeyDown={(e) => {
@@ -977,7 +977,7 @@ export function TimelinePerspectiveView({
                             key={ev.item.id}
                             role="button"
                             tabIndex={0}
-                            aria-label={`${ev.item.title}を選択`}
+                            aria-label={`${dateText} ${ev.item.title} を選択`}
                             onClick={() => onSelectItem(ev.item.id)}
                             onDoubleClick={() => onEditItem(ev.item.id)}
                             onKeyDown={(e) => {

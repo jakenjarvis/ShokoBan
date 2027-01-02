@@ -84,7 +84,11 @@ export function MultiEdgeSvgLayer({
             key={edge.edgeId}
             role="button"
             tabIndex={0}
-            aria-label={edge.fullLabel}
+            aria-label={
+              edge.displayLabel === edge.fullLabel
+                ? edge.fullLabel
+                : `${edge.displayLabel} ${edge.fullLabel}`
+            }
             opacity={isDimmed ? 0.25 : 1}
             className="pointer-events-auto cursor-pointer"
             onClick={(event) => {

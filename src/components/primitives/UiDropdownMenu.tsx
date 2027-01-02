@@ -65,6 +65,19 @@ export function UiDropdownMenu({
 
   const zIndex = resolveLayerZIndex(layer);
   const showBadge = typeof badgeCount === 'number' && Number.isFinite(badgeCount) && badgeCount > 0;
+  const trimmedTriggerLabel = triggerLabel.trim();
+  const resolvedTriggerAriaLabel = (() => {
+    if (!trimmedTriggerLabel) {
+      return showBadge ? `${triggerAriaLabel} ${badgeCount}` : triggerAriaLabel;
+    }
+    if (showBadge) {
+      return `${trimmedTriggerLabel} ${badgeCount} ${triggerAriaLabel}`;
+    }
+    if (!triggerAriaLabel.includes(trimmedTriggerLabel)) {
+      return `${trimmedTriggerLabel} ${triggerAriaLabel}`;
+    }
+    return triggerAriaLabel;
+  })();
 
   let lastGroupLabel: string | undefined;
 
@@ -90,7 +103,7 @@ export function UiDropdownMenu({
             <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
           </span>
         }
-        ariaLabel={triggerAriaLabel}
+        ariaLabel={resolvedTriggerAriaLabel}
         ariaExpanded={isOpen}
         ariaHaspopup="menu"
         testId={triggerTestId}

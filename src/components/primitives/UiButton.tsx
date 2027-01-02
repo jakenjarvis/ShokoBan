@@ -117,13 +117,14 @@ export function UiIconButton({
 }: UiIconButtonProps): JSX.Element {
   const isDisabled = disabled || loading;
   const showBadge = typeof badgeCount === 'number' && Number.isFinite(badgeCount) && badgeCount > 0;
+  const resolvedAriaLabel = showBadge ? `${ariaLabel} ${badgeCount}` : ariaLabel;
 
   return (
     <button
       type={type}
       onClick={isDisabled ? undefined : onClick}
       disabled={isDisabled}
-      aria-label={ariaLabel}
+      aria-label={resolvedAriaLabel}
       aria-busy={loading ? true : undefined}
       aria-pressed={typeof active === 'boolean' ? active : undefined}
       aria-expanded={ariaExpanded}

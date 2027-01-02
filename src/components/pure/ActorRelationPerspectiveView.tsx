@@ -287,59 +287,60 @@ export function ActorRelationPerspectiveView({
                   {graphicalLayout.orgChart.nodeBoxes.map((node) => {
                     const rightPadding = node.hasChildren && onToggleBranchCollapse ? 32 : 16;
                     return (
-                      // biome-ignore lint/a11y/useSemanticElements: SVG <g> cannot be replaced with HTML button element
-                      <g
-                        key={node.actorId}
-                        role="button"
-                        tabIndex={0}
-                        aria-label={`${node.displayName}を選択`}
-                        onClick={() => onSelectActor(node.actorId)}
-                        onDoubleClick={() => onEditActor(node.actorId)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            onSelectActor(node.actorId);
-                          }
-                        }}
-                        style={{ cursor: 'pointer' }}
-                      >
-                        <rect
-                          x={node.x}
-                          y={node.y}
-                          width={node.width}
-                          height={node.height}
-                          rx={4}
-                          fill={
-                            node.isSelected
-                              ? themeTokens.nodeCardSelectedBg
-                              : themeTokens.nodeCardBg
-                          }
-                          stroke={
-                            node.isSelected
-                              ? themeTokens.nodeCardSelectedBorder
-                              : themeTokens.nodeCardBorder
-                          }
-                          strokeWidth={node.isSelected ? 2 : 1}
-                        />
-                        <UiSvgClippedText
-                          text={node.displayName}
-                          x={node.x + 10}
-                          y={node.y + 24}
-                          maxWidthPx={Math.max(40, node.width - rightPadding)}
-                          fontSizePx={12}
-                          fontWeight={700}
-                          fill={themeTokens.primaryText}
-                          clipIdPrefix={`org-name-${node.actorId}`}
-                        />
-                        <UiSvgClippedText
-                          text={`${node.roleLabel} ・ ${node.kindLabel}`}
-                          x={node.x + 10}
-                          y={node.y + 44}
-                          maxWidthPx={Math.max(40, node.width - 20)}
-                          fontSizePx={10}
-                          fill={themeTokens.mutedText}
-                          clipIdPrefix={`org-role-${node.actorId}`}
-                        />
+                      <g key={node.actorId}>
+                        {/* biome-ignore lint/a11y/useSemanticElements: SVG <g> cannot be replaced with HTML button element */}
+                        <g
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`${node.displayName} ${node.roleLabel} ${node.kindLabel} を選択`}
+                          onClick={() => onSelectActor(node.actorId)}
+                          onDoubleClick={() => onEditActor(node.actorId)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              onSelectActor(node.actorId);
+                            }
+                          }}
+                          style={{ cursor: 'pointer' }}
+                        >
+                          <rect
+                            x={node.x}
+                            y={node.y}
+                            width={node.width}
+                            height={node.height}
+                            rx={4}
+                            fill={
+                              node.isSelected
+                                ? themeTokens.nodeCardSelectedBg
+                                : themeTokens.nodeCardBg
+                            }
+                            stroke={
+                              node.isSelected
+                                ? themeTokens.nodeCardSelectedBorder
+                                : themeTokens.nodeCardBorder
+                            }
+                            strokeWidth={node.isSelected ? 2 : 1}
+                          />
+                          <UiSvgClippedText
+                            text={node.displayName}
+                            x={node.x + 10}
+                            y={node.y + 24}
+                            maxWidthPx={Math.max(40, node.width - rightPadding)}
+                            fontSizePx={12}
+                            fontWeight={700}
+                            fill={themeTokens.primaryText}
+                            clipIdPrefix={`org-name-${node.actorId}`}
+                          />
+                          <UiSvgClippedText
+                            text={`${node.roleLabel} ・ ${node.kindLabel}`}
+                            x={node.x + 10}
+                            y={node.y + 44}
+                            maxWidthPx={Math.max(40, node.width - 20)}
+                            fontSizePx={10}
+                            fill={themeTokens.mutedText}
+                            clipIdPrefix={`org-role-${node.actorId}`}
+                          />
+                        </g>
                         {node.hasChildren && onToggleBranchCollapse ? (
                           // biome-ignore lint/a11y/useSemanticElements: SVG <text> cannot be replaced with HTML button element
                           <text

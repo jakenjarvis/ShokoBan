@@ -290,8 +290,14 @@ export async function collectAndEvaluateQualityMetrics(
         (impact === 'critical' || impact === 'serious' || axeViolationSamples.length < 5) &&
         axeViolationSamples.length < 10
       ) {
-        const target = violation.nodes[0]?.target?.join(' ') ?? '';
-        axeViolationSamples.push(`[${impact}] ${violation.id}: ${violation.help} (${target})`);
+        const targets = violation.nodes
+          .slice(0, 5)
+          .map((n) => n.target.join(' '))
+          .filter(Boolean)
+          .join(', ');
+        axeViolationSamples.push(
+          `[${impact}] ${violation.id} (${violation.nodes.length} nodes): ${violation.help} (${targets})`,
+        );
       }
     }
   } catch (axeErr) {

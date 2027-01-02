@@ -916,7 +916,7 @@ export function UnifiedInteractiveCanvasViewport({
             <UiButton
               variant="secondary"
               size="sm"
-              ariaLabel="倍率を100%へ戻す"
+              ariaLabel={`${zoomPercent}% 倍率を100%へ戻す`}
               title="拡大率を100%に戻す（0キー）"
               onClick={() => zoomAtViewportCenter(CANVAS_DEFAULT_ZOOM)}
               className="min-w-[56px] font-mono tabular-nums"

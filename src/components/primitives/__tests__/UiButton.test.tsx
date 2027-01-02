@@ -60,7 +60,7 @@ describe('U-17 UiButton & UiIconButton (REQ-181)', () => {
         testId="icon-btn"
       />,
     );
-    expect(html).toContain('aria-label="設定を開く"');
+    expect(html).toContain('aria-label="設定を開く 3"');
     expect(html).toContain('aria-pressed="true"');
     expect(html).toContain('min-h-[44px]');
     expect(html).toContain('min-w-[44px]');

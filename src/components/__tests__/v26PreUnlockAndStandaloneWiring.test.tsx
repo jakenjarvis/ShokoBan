@@ -1060,4 +1060,208 @@ describe('CHANGE-v2.6 統合・全5親コンテナ配線・横断機械スキャ
       expect(src).not.toMatch(/<svg[\s\S]{0,160}role="(?:img|group)"/);
     }
   });
+
+  // --------------------------------------------------------------------------
+  // Phase 5 Red (5th Remand — commit 2dc5be0 / Run 53246753583: WCAG 2.5.3 label-content-name-mismatch 根絶)
+  // --------------------------------------------------------------------------
+  it('[A11Y-V26-04] WCAG 2.5.3 label-content-name-mismatch（axe curateTokens＋連続一致）を全8箇所で機械保証する', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { UiIconButton } = await import('../primitives/UiButton');
+    const { UiDropdownMenu } = await import('../primitives/UiDropdownMenu');
+
+    const segmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
+    const curateTokens = (input: string): string[] => {
+      let text = input.toLowerCase().normalize('NFKD');
+      let prev = '';
+      while (text !== prev) {
+        prev = text;
+        text = text.replace(/\([^()]*\)/g, '');
+      }
+      text = text.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+      const tokens: string[] = [];
+      for (const seg of segmenter.segment(text)) {
+        if (seg.isWordLike) tokens.push(seg.segment);
+      }
+      return tokens;
+    };
+    const isLabelContainedInName = (visibleText: string, accessibleName: string): boolean => {
+      const labelTokens = curateTokens(visibleText);
+      if (labelTokens.length === 0) return true;
+      const nameTokens = curateTokens(accessibleName);
+      for (let i = 0; i <= nameTokens.length - labelTokens.length; i += 1) {
+        let matched = true;
+        for (let j = 0; j < labelTokens.length; j += 1) {
+          if (nameTokens[i + j] !== labelTokens[j]) {
+            matched = false;
+            break;
+          }
+        }
+        if (matched) return true;
+      }
+      return false;
+    };
+    const extractAriaLabel = (html: string): string =>
+      html.match(/aria-label="([^"]+)"/)?.[1] ?? '';
+
+    // 1. UiIconButton with badgeCount > 0 must include unparenthesized badgeCount in aria-label
+    const bellHtml = renderToStaticMarkup(
+      <UiIconButton
+        variant="accent"
+        size="sm"
+        badgeCount={1}
+        ariaLabel="メッセージ通知エリアの表示切替"
+        icon={<span>B</span>}
+        onClick={() => undefined}
+      />,
+    );
+    const bellAcc = extractAriaLabel(bellHtml);
+    expect(isLabelContainedInName('1', bellAcc), `bell aria-label="${bellAcc}"`).toBe(true);
+
+    // 2. UiDropdownMenu with badgeCount > 0 (e.g. ツール 1) must contain contiguous "ツール 1" in aria-label
+    const toolsHtml = renderToStaticMarkup(
+      <UiDropdownMenu
+        triggerLabel="ツール"
+        triggerAriaLabel="一覧・監査・出力ツールを開く"
+        triggerVariant="secondary"
+        triggerSize="sm"
+        badgeCount={1}
+        items={[{ id: 'a', label: 'A', onSelect: () => undefined }]}
+        placement="bottom-end"
+        layer="middle"
+      />,
+    );
+    const toolsAcc = extractAriaLabel(toolsHtml);
+    expect(isLabelContainedInName('ツール 1', toolsAcc), `tools aria-label="${toolsAcc}"`).toBe(
+      true,
+    );
+
+    // 3. UiDropdownMenu with dynamic triggerLabel not inside triggerAriaLabel (e.g. 浮動 / ウィンドウ配置)
+    const placementHtml = renderToStaticMarkup(
+      <UiDropdownMenu
+        triggerLabel="浮動"
+        triggerAriaLabel="ウィンドウ配置"
+        triggerVariant="secondary"
+        triggerSize="sm"
+        items={[{ id: 'float', label: '浮動', onSelect: () => undefined }]}
+        placement="bottom-end"
+        layer="middle"
+      />,
+    );
+    const placementAcc = extractAriaLabel(placementHtml);
+    expect(
+      isLabelContainedInName('浮動', placementAcc),
+      `placement aria-label="${placementAcc}"`,
+    ).toBe(true);
+
+    // 4. AppShell sidebar brand button & expanded workspace switcher must not override visible text with mismatched ariaLabel
+    const shellSrc = read('src/components/AppShell.tsx');
+    expect(shellSrc).toContain("ariaLabel={collapsed ? '証拠番トップへ戻る' : undefined}");
+    expect(shellSrc).not.toMatch(/fullWidth\s*\n\s*ariaLabel="ワークスペースを切り替え・管理"/);
+
+    // 5. UnifiedInteractiveCanvasViewport zoom reset button must include dynamic zoomPercent in ariaLabel
+    const viewportSrc = read('src/components/pure/UnifiedInteractiveCanvasViewport.tsx');
+    expect(viewportSrc).toContain('ariaLabel={`${zoomPercent}% 倍率を100%へ戻す`}');
+
+    // 6. TimelinePerspectiveView event & uncertainty band <g role="button"> must include dateText/rangeLabel without parenthetical stripping
+    const timelineSrc = read('src/components/pure/TimelinePerspectiveView.tsx');
+    expect(timelineSrc).toContain('aria-label={`${dateText} ${ev.item.title} を選択`}');
+    expect(timelineSrc).toContain('aria-label={`${band.item.title} ${band.rangeLabel} を選択`}');
+
+    // 7. ActorRelationPerspectiveView org-chart node <g role="button"> must include roleLabel/kindLabel and must not nest collapse <text role="button"> inside <g role="button">
+    const actorSrc = read('src/components/pure/ActorRelationPerspectiveView.tsx');
+    expect(actorSrc).toContain(
+      'aria-label={`${node.displayName} ${node.roleLabel} ${node.kindLabel} を選択`}',
+    );
+    expect(actorSrc).not.toMatch(
+      /aria-label=\{`\$\{node\.displayName\}[\s\S]{0,1800}<text[\s\S]{0,300}role="button"[\s\S]{0,400}<\/g>/,
+    );
+
+    // 8. MultiEdgeSvgLayer <g role="button"> must include displayLabel when truncated
+    const edgeSrc = read('src/components/pure/MultiEdgeSvgLayer.tsx');
+    expect(edgeSrc).toMatch(
+      /aria-label=\{\s*edge\.displayLabel === edge\.fullLabel\s*\?\s*edge\.fullLabel\s*:\s*`\$\{edge\.displayLabel\} \$\{edge\.fullLabel\}`\s*\}/,
+    );
+  });
+
+  // --------------------------------------------------------------------------
+  // Phase 7 White-Box Falsification (5th Remand — WB-V26-15)
+  // --------------------------------------------------------------------------
+  it('[White-Box Falsification] WB-V26-15: UiIconButton / UiDropdownMenu の境界値（0 / NaN / 空ラベル / 動的ラベル / 複数桁バッジ）と qualityMetrics 複数ノード報告を攻撃検証する', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { UiIconButton } = await import('../primitives/UiButton');
+    const { UiDropdownMenu } = await import('../primitives/UiDropdownMenu');
+
+    // 1. UiIconButton boundary values: 0 / NaN / undefined must NOT pollute aria-label, positive integers MUST appear without parentheses
+    for (const invalidCount of [undefined, 0, -5, Number.NaN]) {
+      const html = renderToStaticMarkup(
+        <UiIconButton
+          variant="ghost"
+          size="sm"
+          badgeCount={invalidCount}
+          ariaLabel="通知切替"
+          icon={<span>N</span>}
+          onClick={() => undefined}
+        />,
+      );
+      expect(html, `badgeCount=${String(invalidCount)}`).toContain('aria-label="通知切替"');
+    }
+    const multiDigitHtml = renderToStaticMarkup(
+      <UiIconButton
+        variant="ghost"
+        size="sm"
+        badgeCount={42}
+        ariaLabel="通知切替"
+        icon={<span>N</span>}
+        onClick={() => undefined}
+      />,
+    );
+    expect(multiDigitHtml).toContain('aria-label="通知切替 42"');
+
+    // 2. UiDropdownMenu boundary values: empty triggerLabel, zero badge, dynamic triggerLabel, multi-digit badge
+    const emptyLabelWithBadge = renderToStaticMarkup(
+      <UiDropdownMenu
+        triggerLabel=""
+        triggerAriaLabel="操作メニュー"
+        triggerVariant="ghost"
+        triggerSize="sm"
+        badgeCount={3}
+        items={[{ id: 'x', label: 'X', onSelect: () => undefined }]}
+        placement="bottom-end"
+        layer="middle"
+      />,
+    );
+    expect(emptyLabelWithBadge).toContain('aria-label="操作メニュー 3"');
+
+    const zeroBadgeDropdown = renderToStaticMarkup(
+      <UiDropdownMenu
+        triggerLabel="ツール"
+        triggerAriaLabel="一覧・監査・出力ツールを開く"
+        triggerVariant="secondary"
+        triggerSize="sm"
+        badgeCount={0}
+        items={[{ id: 'x', label: 'X', onSelect: () => undefined }]}
+        placement="bottom-end"
+        layer="middle"
+      />,
+    );
+    expect(zeroBadgeDropdown).toContain('aria-label="一覧・監査・出力ツールを開く"');
+
+    const rightDockDropdown = renderToStaticMarkup(
+      <UiDropdownMenu
+        triggerLabel="右ドック"
+        triggerAriaLabel="ウィンドウ配置"
+        triggerVariant="secondary"
+        triggerSize="sm"
+        items={[{ id: 'dock-right', label: '右ドック', onSelect: () => undefined }]}
+        placement="bottom-end"
+        layer="middle"
+      />,
+    );
+    expect(rightDockDropdown).toContain('aria-label="右ドック ウィンドウ配置"');
+
+    // 3. qualityMetrics must report up to 5 failing node targets & total node count per axe violation
+    const qmSrc = read('e2e/helpers/qualityMetrics.ts');
+    expect(qmSrc).toContain('violation.nodes\n          .slice(0, 5)');
+    expect(qmSrc).toContain('(${violation.nodes.length} nodes)');
+  });
 });

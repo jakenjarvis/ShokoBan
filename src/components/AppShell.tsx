@@ -977,13 +977,14 @@ export const AppShell: React.FC<AppShellProps> = ({
           size="sm"
           onClick={() => handleNavClick(isUnlocked ? 'graph' : 'overview')}
           title="証拠番"
-          ariaLabel="証拠番トップへ戻る"
+          ariaLabel={collapsed ? '証拠番トップへ戻る' : undefined}
           className={`flex-1 min-w-0 px-1.5 ${collapsed ? 'justify-center' : 'justify-start'}`}
         >
           <span className="flex items-center gap-2 min-w-0">
             <img
               src={appCrestImg}
-              alt="証拠番"
+              alt=""
+              aria-hidden="true"
               className="w-7 h-7 rounded-md object-cover border border-slate-200 dark:border-slate-700 shrink-0"
             />
             {!collapsed && (
@@ -1056,7 +1057,6 @@ export const AppShell: React.FC<AppShellProps> = ({
                       variant="secondary"
                       size="md"
                       fullWidth
-                      ariaLabel="ワークスペースを切り替え・管理"
                       ariaExpanded={workspaceMenuOpen}
                       title={activeCaseDisplayTitle ?? 'ワークスペース選択'}
                       onClick={() => {
