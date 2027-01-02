@@ -617,6 +617,15 @@ export const AppShell: React.FC<AppShellProps> = ({
     flushOfflineSyncQueue,
   ]);
 
+  const messageDockOffsetClass =
+    effectiveDockMode === 'hidden' || combinedMessages.length === 0
+      ? ''
+      : effectiveDockMode === 'collapsed'
+        ? 'pt-[52px]'
+        : combinedMessages.length === 1
+          ? 'pt-[72px]'
+          : 'pt-[112px]';
+
   const handleDismissMessage = useCallback(
     (messageId: string) => {
       if (messageId === 'shell-notice-banner') {
@@ -1753,7 +1762,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 variant="secondary"
                 size="sm"
                 onClick={() => setSearchOpen(true)}
-                ariaLabel="全11種エンティティを横断検索"
+                ariaLabel="ID・証拠・出来事・金額・人物を横断検索（全11種エンティティ）"
                 leadingIcon={<Search className="w-3.5 h-3.5 shrink-0 text-slate-400" />}
                 trailingIcon={
                   <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shrink-0">
@@ -1950,7 +1959,9 @@ export const AppShell: React.FC<AppShellProps> = ({
           {renderSidebarInner(sidebarCollapsed, false)}
         </aside>
 
-        <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative">
+        <div
+          className={`flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden relative ${messageDockOffsetClass}`}
+        >
           <main
             style={{ zIndex: WORKSPACE_LAYER_Z_INDEX.canvasBackLayer }}
             className={

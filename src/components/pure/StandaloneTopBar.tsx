@@ -37,9 +37,13 @@ export function StandaloneTopBar({
   const themeToggleLabel = darkMode ? 'ライトモードに切替' : 'ダークモードに切替';
 
   const brandContent = (
-    <span className="flex min-w-0 items-center gap-2">
-      <img src={brandIconSrc} alt={brandIconAlt} className="h-7 w-7 shrink-0 rounded-md" />
-      <span className="min-w-0 truncate text-sm font-bold tracking-tight text-slate-900 sm:hidden dark:text-slate-100">
+    <span className="flex min-w-0 items-center gap-1.5 sm:gap-2">
+      <img
+        src={brandIconSrc}
+        alt={brandIconAlt}
+        className="h-6 w-6 shrink-0 rounded-md sm:h-7 sm:w-7"
+      />
+      <span className="shrink-0 whitespace-nowrap text-[0.875rem] font-bold tracking-tight text-slate-900 sm:hidden dark:text-slate-100">
         {resolvedCompactTitle}
       </span>
       <span className="hidden min-w-0 truncate text-base font-bold tracking-tight text-slate-900 sm:inline dark:text-slate-100">
@@ -54,8 +58,8 @@ export function StandaloneTopBar({
       style={{ zIndex: WORKSPACE_LAYER_Z_INDEX.foregroundGlobalNav }}
       className="sticky top-0 w-full border-b border-slate-200/80 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95"
     >
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-1.5 sm:gap-3 sm:px-6">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-1 px-2 py-1.5 sm:gap-3 sm:px-6">
+        <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2">
           {onBrandClick ? (
             <UiButton
               variant="ghost"
@@ -63,7 +67,7 @@ export function StandaloneTopBar({
               onClick={onBrandClick}
               ariaLabel={brandTitleFull}
               testId={`${testIdPrefix}-brand`}
-              className="min-h-[44px] min-w-0 max-w-full justify-start px-1.5 sm:px-2"
+              className="min-h-[44px] min-w-0 max-w-full justify-start px-1 sm:px-2"
             >
               {brandContent}
             </UiButton>
@@ -86,7 +90,7 @@ export function StandaloneTopBar({
           ) : null}
         </div>
 
-        <nav aria-label="画面共通操作" className="flex shrink-0 items-center gap-1 sm:gap-1.5">
+        <nav aria-label="画面共通操作" className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
           <UiIconButton
             variant="ghost"
             size="sm"
@@ -171,7 +175,7 @@ export function StandaloneTopBar({
               }
               ariaLabel={secondaryAction.ariaLabel}
               testId={`${testIdPrefix}-secondary-action`}
-              className="min-h-[44px] min-w-[44px] whitespace-nowrap px-2 sm:px-3"
+              className="min-h-[44px] min-w-[44px] whitespace-nowrap px-1.5 text-[0.8125rem] sm:px-3 sm:text-sm"
             >
               <span className="sm:hidden">{secondaryAction.compactLabel}</span>
               <span className="hidden sm:inline">{secondaryAction.label}</span>
@@ -186,7 +190,7 @@ export function StandaloneTopBar({
               leadingIcon={primaryAction.icon ?? undefined}
               ariaLabel={primaryAction.ariaLabel}
               testId={`${testIdPrefix}-primary-action`}
-              className="min-h-[44px] min-w-[44px] whitespace-nowrap px-2.5 sm:px-3.5"
+              className="min-h-[44px] min-w-[44px] whitespace-nowrap px-2 text-[0.8125rem] sm:px-3.5 sm:text-sm"
             >
               <span className="sm:hidden">{primaryAction.compactLabel}</span>
               <span className="hidden sm:inline">{primaryAction.label}</span>

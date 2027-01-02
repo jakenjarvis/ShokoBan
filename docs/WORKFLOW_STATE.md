@@ -14,10 +14,12 @@
 - **current_phase**: `Phase 9: 自動検証`
 - **next_phase**: `Phase 10: 検収`
 - **recommended_next_model**: `models/gemini-4-neon`
-- **recommendation_reason**: `Phase 10 検収 NG 指摘 6 件（E2E 全 28 シナリオ完走化＋axe-core 実欠陥 5 件＋19px モバイル視認性）を Phase 5〜8 で修正し、Phase 9 全ローカル 4 ゲート（format:check / lint / test 134ファイル 2,066件 / build）を通過。停止ゲート②-V としてユーザー手動 Push と ShokoBan Visual Verify (Pages) 完了を待機中。`
+- **recommendation_reason**: `第2回差戻（Phase 4C→5→6→7→8→9）にて、E2E 記録完全性（expectedTotal/executed/skipped/unexecuted計上・ensureDemoSeeded 記録境界内フェイルファスト化）、横断検索ボタン ariaLabel 是正、UiGlobalMessageDock 表示時の非遮蔽余白確保、モバイル19pxブランド名「証拠番」非省略、BIZ UDPGothic SIL OFL 1.1 同梱＆README追記、CHANGE-v2.6 承認ステータス実態化を完了し、ローカル 4 ゲート（format:check / lint / test 134ファイル 2,069件 / build）を全通過。停止ゲート②-V としてユーザー手動 Push と ShokoBan Visual Verify (Pages) 完了を待機中。`
 - **task_summary**: `CHANGE-v2.6（REQ-189〜REQ-193）: 未解錠テーマ/文字サイズ修正・モバイル横溢れ修正・画面/PDF/テスト BIZ UDPGothic 統一・実ブラウザ視覚品質検証スイート全面拡充・README画面ギャラリー導線`
 - **target_ssot_docs**: `["docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation.md", "docs/changes/CHANGE-v2.6-visual-verify-and-defect-remediation-ux-ui.md", "docs/SPECIFICATION.md", "docs/UX_UI_SPEC.md", "docs/TEST_DESIGN.md", "docs/REQUIREMENTS_CHECKLIST.md", "README.md"]`
-- **remand_notes**: `なし（Phase 10 NG 差戻修正完了・Phase 9 全通過・停止ゲート②-V 待機中）`
+- **visual_ci_evidence**: `{ "commitSha": "27304fb966", "runId": "52950567211", "ciRunId": "52950567259", "ciConclusion": "success", "expectedTotal": 28, "executed": 11, "passed": 10, "failed": 1, "unexecuted": 17, "pngsConfirmedByAi": ["standalone-landing-mobile-dark-lg.png", "workspace-empty-graph-pc-light.png"], "nextPushPending": true }`
+- **remand_history**: `["#1 (commit 9e7a6a4 / run 52947788523): Phase 10 NG 6件（serial中止・axe実欠陥5件・19px視認性）→ Phase 5〜9 是正済（commit 27304fb で standalone 10/10 達成）", "#2 (commit 27304fb / run 52950567211): Phase 10 NG 4件（E2E ensureDemoSeeded 記録境界外＆unexecuted未計上・横断検索 axe serious 1件・UiGlobalMessageDock による UiCommandBar 遮蔽・19px「証…」省略）→ Phase 4C→5〜9 是正完了・停止ゲート②-V 待機中"]`
+- **remand_notes**: `第2回差戻是正完了（Phase 9 ローカル 4 ゲート全通過・停止ゲート②-V 待機中）。Phase 11 統合時メモ: docs/SPECIFICATION.md・docs/REQUIREMENTS_CHECKLIST.md の旧10フェーズ見出しを16フェーズへ更新、REQ-189〜193 登記、docs/UX_UI_SPEC.md のバージョン・実コンポーネント台帳分母を統一統合する。`
 
 ---
 

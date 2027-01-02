@@ -2,7 +2,7 @@
 
 > **メタ情報**
 > - **Change ID**: `CHANGE-v2.6`
-> - **ステータス**: `Approved (Phase 0B 承認済 / Phase 0C UX/UI 設計承認ゲート⓪-C 待ち)`
+> - **ステータス**: `Approved (Phase 0B / Phase 0C ユーザー承認済・実装および視覚検証進行中)`
 > - **起票日**: `2026-12-31`
 > - **新設要件 ID**: `REQ-189` / `REQ-190` / `REQ-191` / `REQ-192` / `REQ-193`
 > - **対象原本仕様（Phase 0A〜10 読取専用・Phase 11 で統合）**:
@@ -97,7 +97,7 @@
 
 ---
 
-## 3. Phase 0C: UX/UI 設計仕様・全画面インベントリ・撮影対象リスト（起草済・承認ゲート⓪-C 待ち）
+## 3. Phase 0C: UX/UI 設計仕様・全画面インベントリ・撮影対象リスト（ユーザー承認済）
 - 詳細正本: [`CHANGE-v2.6-visual-verify-and-defect-remediation-ux-ui.md`](./CHANGE-v2.6-visual-verify-and-defect-remediation-ux-ui.md)
   - 改修前ベースライン参照（GitHub Pages `c1a524b` 実測 `1/4 Pass`）
   - 7 大 UX ジャーニー（`UXJ-01〜UXJ-07`）

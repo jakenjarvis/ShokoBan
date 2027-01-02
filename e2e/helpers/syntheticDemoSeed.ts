@@ -99,50 +99,71 @@ export async function navigateUnifiedView(page: Page, sidebarLabel: string): Pro
   }
 }
 
+async function runSeedStep(stepName: string, action: () => Promise<void>): Promise<void> {
+  try {
+    await action();
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`[seed:${stepName}] ${detail}`);
+  }
+}
+
 /**
  * Populate synthetic demo entities (workspace case, actors, long-title event, claim, transaction, pseudonym rules)
  * strictly via real UI interactions so the app's encryption & state pipelines run end-to-end.
  */
 export async function seedSyntheticDemoCaseViaUi(page: Page): Promise<void> {
-  // 1. Open workspace header dropdown -> create synthetic case if default case is empty or rename/create
-  const workspaceTrigger = page.locator('[data-header-menu-id="workspace"] button').first();
-  if (await workspaceTrigger.isVisible().catch(() => false)) {
-    await workspaceTrigger.click();
-    await page.waitForTimeout(150);
-    const createCaseBtn = page.getByRole('button', { name: '新規作成' }).first();
-    if (await createCaseBtn.isVisible().catch(() => false)) {
-      await createCaseBtn.click();
-      await page.waitForSelector('#create-workspace-title', { state: 'visible', timeout: 10_000 });
-      await page.fill('#create-workspace-title', SYNTHETIC_DEMO_DATA.caseTitle);
-      await page.fill(
-        'textarea[aria-label="概要メモ（任意）"]',
-        SYNTHETIC_DEMO_DATA.caseSummary,
-      );
-      await page.getByRole('button', { name: '作成する' }).click();
-      await page.waitForTimeout(400);
-    } else {
-      await page.keyboard.press('Escape');
+  const stepTimeout = 8_000;
+
+  // 1. Open workspace header dropdown -> create synthetic case
+  await runSeedStep('create-case', async () => {
+    const workspaceTrigger = page.locator('[data-header-menu-id="workspace"] button').first();
+    if (await workspaceTrigger.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await workspaceTrigger.click({ timeout: stepTimeout });
+      await page.waitForTimeout(150);
+      const createCaseBtn = page.getByRole('button', { name: '新規作成' }).first();
+      if (await createCaseBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        await createCaseBtn.click({ timeout: stepTimeout });
+        await page.waitForSelector('#create-workspace-title', {
+          state: 'visible',
+          timeout: stepTimeout,
+        });
+        await page.fill('#create-workspace-title', SYNTHETIC_DEMO_DATA.caseTitle, {
+          timeout: stepTimeout,
+        });
+        await page.fill(
+          'textarea[aria-label="概要メモ（任意）"]',
+          SYNTHETIC_DEMO_DATA.caseSummary,
+          { timeout: stepTimeout },
+        );
+        await page.getByRole('button', { name: '作成する' }).click({ timeout: stepTimeout });
+        await page.waitForTimeout(400);
+      } else {
+        await page.keyboard.press('Escape');
+      }
     }
-  }
+  });
 
   // Ensure we are on NodeGraphView
-  await navigateUnifiedView(page, 'ノードキャンバス');
+  await runSeedStep('nav-node-graph', async () => {
+    await navigateUnifiedView(page, 'ノードキャンバス');
+  });
 
   // Helper to open the "+ 追加" menu on NodeGraphView and pick an item
   const openAddMenuAndPick = async (itemLabel: string): Promise<boolean> => {
     const addTrigger = page.getByRole('button', { name: 'ノードを追加' }).first();
-    if (!(await addTrigger.isVisible().catch(() => false))) return false;
-    await addTrigger.click();
+    if (!(await addTrigger.isVisible({ timeout: 2_000 }).catch(() => false))) return false;
+    await addTrigger.click({ timeout: stepTimeout });
     await page.waitForTimeout(150);
     const item = page.getByRole('menuitem', { name: itemLabel }).first();
-    if (await item.isVisible().catch(() => false)) {
-      await item.click();
+    if (await item.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await item.click({ timeout: stepTimeout });
       await page.waitForTimeout(200);
       return true;
     }
     const fallbackBtn = page.getByRole('button', { name: itemLabel }).first();
-    if (await fallbackBtn.isVisible().catch(() => false)) {
-      await fallbackBtn.click();
+    if (await fallbackBtn.isVisible({ timeout: 2_000 }).catch(() => false)) {
+      await fallbackBtn.click({ timeout: stepTimeout });
       await page.waitForTimeout(200);
       return true;
     }
@@ -151,97 +172,127 @@ export async function seedSyntheticDemoCaseViaUi(page: Page): Promise<void> {
   };
 
   // 2. Add long-title event containing dummy real names
-  if (await openAddMenuAndPick('出来事を記録')) {
-    await page
-      .locator('input[aria-label="出来事タイトル"]')
-      .fill(SYNTHETIC_DEMO_DATA.longNoSpaceEventTitle);
-    await page
-      .locator('textarea[aria-label="客観的な事実経過"]')
-      .fill(SYNTHETIC_DEMO_DATA.longEventDescription);
-    await page.getByRole('button', { name: '出来事を記録してマップへ配置' }).click();
-    await page.waitForTimeout(300);
-  }
+  await runSeedStep('add-event', async () => {
+    if (await openAddMenuAndPick('出来事を記録')) {
+      await page
+        .locator('input[aria-label="出来事タイトル"]')
+        .fill(SYNTHETIC_DEMO_DATA.longNoSpaceEventTitle, { timeout: stepTimeout });
+      await page
+        .locator('textarea[aria-label="客観的な事実経過"]')
+        .fill(SYNTHETIC_DEMO_DATA.longEventDescription, { timeout: stepTimeout });
+      await page
+        .getByRole('button', { name: '出来事を記録してマップへ配置' })
+        .click({ timeout: stepTimeout });
+      await page.waitForTimeout(300);
+    }
+  });
 
   // 3. Add dummy person actor
-  if (await openAddMenuAndPick('人物・法人を登録')) {
-    await page
-      .locator('input[aria-label="氏名・法人名"]')
-      .fill(SYNTHETIC_DEMO_DATA.dummyPersonRealName);
-    await page
-      .locator('input[aria-label="ライブ仮名表示名"]')
-      .fill(SYNTHETIC_DEMO_DATA.dummyPersonAlias);
-    await page.locator('input[aria-label="立場ニュートラル役割"]').fill('賃借人（合成デモ）');
-    await page.getByRole('button', { name: '人物・法人を登録してマップへ配置' }).click();
-    await page.waitForTimeout(300);
-  }
+  await runSeedStep('add-person-actor', async () => {
+    if (await openAddMenuAndPick('人物・法人を登録')) {
+      await page
+        .locator('input[aria-label="氏名・法人名"]')
+        .fill(SYNTHETIC_DEMO_DATA.dummyPersonRealName, { timeout: stepTimeout });
+      await page
+        .locator('input[aria-label="ライブ仮名表示名"]')
+        .fill(SYNTHETIC_DEMO_DATA.dummyPersonAlias, { timeout: stepTimeout });
+      await page
+        .locator('input[aria-label="立場ニュートラル役割"]')
+        .fill('賃借人（合成デモ）', { timeout: stepTimeout });
+      await page
+        .getByRole('button', { name: '人物・法人を登録してマップへ配置' })
+        .click({ timeout: stepTimeout });
+      await page.waitForTimeout(300);
+    }
+  });
 
   // 4. Add dummy org actor
-  if (await openAddMenuAndPick('人物・法人を登録')) {
-    await page
-      .locator('input[aria-label="氏名・法人名"]')
-      .fill(SYNTHETIC_DEMO_DATA.dummyOrgRealName);
-    await page
-      .locator('input[aria-label="ライブ仮名表示名"]')
-      .fill(SYNTHETIC_DEMO_DATA.dummyOrgAlias);
-    await page.locator('input[aria-label="立場ニュートラル役割"]').fill('管理会社（合成デモ）');
-    await page.getByRole('button', { name: '人物・法人を登録してマップへ配置' }).click();
-    await page.waitForTimeout(300);
-  }
+  await runSeedStep('add-org-actor', async () => {
+    if (await openAddMenuAndPick('人物・法人を登録')) {
+      await page
+        .locator('input[aria-label="氏名・法人名"]')
+        .fill(SYNTHETIC_DEMO_DATA.dummyOrgRealName, { timeout: stepTimeout });
+      await page
+        .locator('input[aria-label="ライブ仮名表示名"]')
+        .fill(SYNTHETIC_DEMO_DATA.dummyOrgAlias, { timeout: stepTimeout });
+      await page
+        .locator('input[aria-label="立場ニュートラル役割"]')
+        .fill('管理会社（合成デモ）', { timeout: stepTimeout });
+      await page
+        .getByRole('button', { name: '人物・法人を登録してマップへ配置' })
+        .click({ timeout: stepTimeout });
+      await page.waitForTimeout(300);
+    }
+  });
 
   // 5. Add synthetic claim
-  if (await openAddMenuAndPick('主張・争点を起票')) {
-    const titleInput = page.locator('input[aria-label="主張タイトル"]').first();
-    if (await titleInput.isVisible().catch(() => false)) {
-      await titleInput.fill(SYNTHETIC_DEMO_DATA.claimTitle);
+  await runSeedStep('add-claim', async () => {
+    if (await openAddMenuAndPick('主張・争点を起票')) {
+      const titleInput = page.locator('input[aria-label="主張タイトル"]').first();
+      if (await titleInput.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        await titleInput.fill(SYNTHETIC_DEMO_DATA.claimTitle, { timeout: stepTimeout });
+      }
+      const detailArea = page.locator('textarea[aria-label="主張の具体的な要旨"]').first();
+      if (await detailArea.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        await detailArea.fill(SYNTHETIC_DEMO_DATA.claimDetail, { timeout: stepTimeout });
+      }
+      const submitClaim = page
+        .getByRole('button', { name: '主張を起票してマップへ配置' })
+        .first();
+      if (await submitClaim.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        await submitClaim.click({ timeout: stepTimeout });
+        await page.waitForTimeout(300);
+      }
     }
-    const detailArea = page.locator('textarea[aria-label="主張の具体的な要旨"]').first();
-    if (await detailArea.isVisible().catch(() => false)) {
-      await detailArea.fill(SYNTHETIC_DEMO_DATA.claimDetail);
-    }
-    const submitClaim = page.getByRole('button', { name: '主張を起票してマップへ配置' }).first();
-    if (await submitClaim.isVisible().catch(() => false)) {
-      await submitClaim.click();
-      await page.waitForTimeout(300);
-    }
-  }
+  });
 
   // 6. Add synthetic integer-yen financial transaction
-  if (await openAddMenuAndPick('金銭取引を記録')) {
-    const amountInput = page.locator('input[aria-label="金額"]').first();
-    if (await amountInput.isVisible().catch(() => false)) {
-      await amountInput.fill(SYNTHETIC_DEMO_DATA.transactionAmountYen);
+  await runSeedStep('add-transaction', async () => {
+    if (await openAddMenuAndPick('金銭取引を記録')) {
+      const amountInput = page.locator('input[aria-label="金額"]').first();
+      if (await amountInput.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        await amountInput.fill(SYNTHETIC_DEMO_DATA.transactionAmountYen, {
+          timeout: stepTimeout,
+        });
+      }
+      const memoInput = page.locator('input[aria-label="取引内容メモ"]').first();
+      if (await memoInput.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        await memoInput.fill(SYNTHETIC_DEMO_DATA.transactionMemo, { timeout: stepTimeout });
+      }
+      const submitTx = page
+        .getByRole('button', { name: '金銭取引を記録してマップへ配置' })
+        .first();
+      if (await submitTx.isVisible({ timeout: 2_000 }).catch(() => false)) {
+        await submitTx.click({ timeout: stepTimeout });
+        await page.waitForTimeout(300);
+      }
     }
-    const memoInput = page.locator('input[aria-label="取引内容メモ"]').first();
-    if (await memoInput.isVisible().catch(() => false)) {
-      await memoInput.fill(SYNTHETIC_DEMO_DATA.transactionMemo);
-    }
-    const submitTx = page.getByRole('button', { name: '金銭取引を記録してマップへ配置' }).first();
-    if (await submitTx.isVisible().catch(() => false)) {
-      await submitTx.click();
-      await page.waitForTimeout(300);
-    }
-  }
+  });
 
   // 7. Register 2 synthetic pseudonym rules in cross-pseudonyms
-  await navigateUnifiedView(page, '仮名ルール横断管理');
-  const realInput = page.locator('#ps-real');
-  const aliasInput = page.locator('#ps-alias');
-  const addRuleBtn = page.getByRole('button', { name: 'ルール追加' });
+  await runSeedStep('add-pseudonyms', async () => {
+    await navigateUnifiedView(page, '仮名ルール横断管理');
+    const realInput = page.locator('#ps-real');
+    const aliasInput = page.locator('#ps-alias');
+    const addRuleBtn = page.getByRole('button', { name: 'ルール追加' });
 
-  if (await realInput.isVisible().catch(() => false)) {
-    await realInput.fill(SYNTHETIC_DEMO_DATA.dummyPersonRealName);
-    await aliasInput.fill(SYNTHETIC_DEMO_DATA.dummyPersonAlias);
-    await addRuleBtn.click();
-    await page.waitForTimeout(250);
+    if (await realInput.isVisible({ timeout: 3_000 }).catch(() => false)) {
+      await realInput.fill(SYNTHETIC_DEMO_DATA.dummyPersonRealName, { timeout: stepTimeout });
+      await aliasInput.fill(SYNTHETIC_DEMO_DATA.dummyPersonAlias, { timeout: stepTimeout });
+      await addRuleBtn.click({ timeout: stepTimeout });
+      await page.waitForTimeout(250);
 
-    await realInput.fill(SYNTHETIC_DEMO_DATA.dummyOrgRealName);
-    await aliasInput.fill(SYNTHETIC_DEMO_DATA.dummyOrgAlias);
-    await addRuleBtn.click();
-    await page.waitForTimeout(250);
-  }
+      await realInput.fill(SYNTHETIC_DEMO_DATA.dummyOrgRealName, { timeout: stepTimeout });
+      await aliasInput.fill(SYNTHETIC_DEMO_DATA.dummyOrgAlias, { timeout: stepTimeout });
+      await addRuleBtn.click({ timeout: stepTimeout });
+      await page.waitForTimeout(250);
+    }
+  });
 
   // Return to NodeGraphView as clean baseline
-  await navigateUnifiedView(page, 'ノードキャンバス');
+  await runSeedStep('return-node-graph', async () => {
+    await navigateUnifiedView(page, 'ノードキャンバス');
+  });
 }
 
 /**

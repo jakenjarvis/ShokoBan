@@ -75,6 +75,7 @@ async function runVisualCaptureCase(params: {
   readonly fullPageScreenshot?: boolean;
   readonly checkAssetEndpoints?: boolean;
   readonly checkPseudonymZeroLeakTokens?: readonly string[];
+  readonly beforeSetup?: (page: Page) => Promise<'ok' | { readonly skippedReason: string }>;
   readonly setup: (page: Page) => Promise<void>;
   readonly cleanup?: (page: Page) => Promise<void>;
 }): Promise<void> {
@@ -85,6 +86,7 @@ async function runVisualCaptureCase(params: {
   const pageErrors: string[] = [];
   const httpErrors: string[] = [];
   const failures: string[] = [];
+  let skippedReason: string | null = null;
   let metrics: QualityMetricsSnapshot = EMPTY_QUALITY_METRICS;
 
   const onConsole = (msg: { type: () => string; text: () => string }) => {
@@ -110,43 +112,59 @@ async function runVisualCaptureCase(params: {
   const screenshotPath = path.join(LATEST_DIR, image);
 
   try {
-    await page.setViewportSize(meta.viewport);
-    await params.setup(page);
-    await page.waitForTimeout(250);
+    if (params.beforeSetup) {
+      const pre = await params.beforeSetup(page);
+      if (pre !== 'ok') {
+        skippedReason = pre.skippedReason;
+        failures.push(pre.skippedReason);
+      }
+    }
 
-    const evaluation = await collectAndEvaluateQualityMetrics(page, {
-      expectedTheme: meta.theme,
-      expectedFontSizePx: fontSizeKeyToPx(meta.fontSize),
-      isMobileViewport: meta.viewport.width <= 480,
-      checkAssetEndpoints: params.checkAssetEndpoints,
-      checkPseudonymZeroLeakTokens: params.checkPseudonymZeroLeakTokens,
-      consoleErrors,
-      pageErrors,
-      httpErrors,
-    });
-    metrics = evaluation.metrics;
-    failures.push(...evaluation.failures);
+    if (skippedReason === null) {
+      await page.setViewportSize(meta.viewport);
+      await params.setup(page);
+      await page.waitForTimeout(250);
+
+      const evaluation = await collectAndEvaluateQualityMetrics(page, {
+        expectedTheme: meta.theme,
+        expectedFontSizePx: fontSizeKeyToPx(meta.fontSize),
+        isMobileViewport: meta.viewport.width <= 480,
+        checkAssetEndpoints: params.checkAssetEndpoints,
+        checkPseudonymZeroLeakTokens: params.checkPseudonymZeroLeakTokens,
+        consoleErrors,
+        pageErrors,
+        httpErrors,
+      });
+      metrics = evaluation.metrics;
+      failures.push(...evaluation.failures);
+    }
   } catch (error) {
     failures.push(error instanceof Error ? error.message : String(error));
   } finally {
-    try {
-      await page.screenshot({
-        path: screenshotPath,
-        fullPage: params.fullPageScreenshot ?? meta.category === 'standalone',
-      });
-    } catch (shotErr) {
-      failures.push(
-        `Screenshot capture failed: ${shotErr instanceof Error ? shotErr.message : String(shotErr)}`,
-      );
-    }
-
-    if (params.cleanup) {
+    let capturedImage = '';
+    let capturedRelPath = '';
+    if (skippedReason === null) {
       try {
-        await params.cleanup(page);
-      } catch (cleanErr) {
+        await page.screenshot({
+          path: screenshotPath,
+          fullPage: params.fullPageScreenshot ?? meta.category === 'standalone',
+        });
+        capturedImage = image;
+        capturedRelPath = `latest/${image}`;
+      } catch (shotErr) {
         failures.push(
-          `Cleanup failed: ${cleanErr instanceof Error ? cleanErr.message : String(cleanErr)}`,
+          `Screenshot capture failed: ${shotErr instanceof Error ? shotErr.message : String(shotErr)}`,
         );
+      }
+
+      if (params.cleanup) {
+        try {
+          await params.cleanup(page);
+        } catch (cleanErr) {
+          failures.push(
+            `Cleanup failed: ${cleanErr instanceof Error ? cleanErr.message : String(cleanErr)}`,
+          );
+        }
       }
     }
 
@@ -155,7 +173,6 @@ async function runVisualCaptureCase(params: {
     page.off('response', onResponse);
 
     const baseUrl = resolvePublicBaseUrl();
-    const relativePath = `latest/${image}`;
     persistVisualRecordAndRebuildSite(
       {
         id: meta.id,
@@ -165,10 +182,10 @@ async function runVisualCaptureCase(params: {
         viewport: meta.viewport,
         theme: meta.theme,
         fontSize: meta.fontSize,
-        image,
-        relativePath,
-        publicUrl: baseUrl ? `${baseUrl}/${relativePath}` : null,
-        status: failures.length === 0 ? 'pass' : 'fail',
+        image: capturedImage,
+        relativePath: capturedRelPath,
+        publicUrl: baseUrl && capturedRelPath ? `${baseUrl}/${capturedRelPath}` : null,
+        status: skippedReason !== null ? 'skipped' : failures.length === 0 ? 'pass' : 'fail',
         errors: failures,
         metrics,
       },
@@ -411,6 +428,7 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
   let sharedContext: BrowserContext;
   let sharedPage: Page;
   let demoSeeded = false;
+  let demoSeedError: string | null = null;
 
   test.beforeAll(async ({ browser }) => {
     test.setTimeout(120_000);
@@ -429,11 +447,22 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
     }
   });
 
-  async function ensureDemoSeeded(): Promise<void> {
-    if (demoSeeded) return;
-    await seedSyntheticDemoCaseViaUi(sharedPage);
-    demoSeeded = true;
-  }
+  const ensureDemoSeededInsideCase = async (
+    page: Page,
+  ): Promise<'ok' | { readonly skippedReason: string }> => {
+    if (demoSeeded) return 'ok';
+    if (demoSeedError !== null) {
+      return { skippedReason: `Skipped due to earlier demo seed failure: ${demoSeedError}` };
+    }
+    try {
+      await seedSyntheticDemoCaseViaUi(page);
+      demoSeeded = true;
+      return 'ok';
+    } catch (error) {
+      demoSeedError = error instanceof Error ? error.message : String(error);
+      throw new Error(demoSeedError);
+    }
+  };
 
   test('workspace-empty-graph-pc-light', async () => {
     test.setTimeout(60_000);
@@ -456,9 +485,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('workspace-demo-graph-pc-light', async () => {
     test.setTimeout(90_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'workspace-demo-graph-pc-light',
         title: '関係マップ・合成デモデータ配置済（PC・ライト）',
@@ -476,9 +505,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('workspace-demo-graph-pc-dark-lg', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'workspace-demo-graph-pc-dark-lg',
         title: '関係マップ・合成デモ（PC・ダーク・大 19px）',
@@ -500,9 +529,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('workspace-demo-timeline-pc-light', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'workspace-demo-timeline-pc-light',
         title: '時系列・相関図・期限ビュー（PC・ライト）',
@@ -520,9 +549,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('workspace-demo-evidence-pc-light', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'workspace-demo-evidence-pc-light',
         title: '証跡・文書・チャット管理（PC・ライト）',
@@ -540,9 +569,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('workspace-demo-payments-pc-light', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'workspace-demo-payments-pc-light',
         title: '契約・金銭精算台帳（PC・ライト）',
@@ -560,9 +589,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('workspace-demo-law-ai-pc-light', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'workspace-demo-law-ai-pc-light',
         title: '法令・AI 検証ビュー（PC・ライト）',
@@ -580,9 +609,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('workspace-demo-output-pc-light', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'workspace-demo-output-pc-light',
         title: '提出・催告・共有出力ビュー（PC・ライト）',
@@ -600,9 +629,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('workspace-demo-cross-pseudonyms-pc-light', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'workspace-demo-cross-pseudonyms-pc-light',
         title: '仮名ルール横断管理（PC・ライト）',
@@ -620,9 +649,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('workspace-demo-settings-pc-light', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'workspace-demo-settings-pc-light',
         title: 'ワークスペース設定・ゴミ箱（PC・ライト）',
@@ -640,9 +669,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('workspace-demo-global-vault-pc-dark', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'workspace-demo-global-vault-pc-dark',
         title: '金庫・セキュリティ全体設定（PC・ダーク）',
@@ -664,9 +693,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('overlay-ai-consultant-pc-light', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'overlay-ai-consultant-pc-light',
         title: '右ドック AI相談パネル展開（PC・ライト）',
@@ -688,9 +717,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('overlay-global-search-pc-light', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'overlay-global-search-pc-light',
         title: '横断検索モーダル展開（PC・ライト）',
@@ -701,7 +730,10 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
         fontSize: 'md',
       },
       setup: async (p) => {
-        await p.getByRole('button', { name: '全11種エンティティを横断検索' }).first().click();
+        await p
+          .getByRole('button', { name: /ID・証拠・出来事・金額・人物を横断検索/ })
+          .first()
+          .click();
         await p.waitForSelector('[data-search-modal="true"]', { state: 'visible' });
       },
       cleanup: async (p) => {
@@ -712,9 +744,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('overlay-modeless-editor-pc-light', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'overlay-modeless-editor-pc-light',
         title: 'モーダレス編集ウィンドウ展開（PC・ライト）',
@@ -749,9 +781,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('overlay-header-dropdown-pc-light', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'overlay-header-dropdown-pc-light',
         title: 'ヘッダー説明付きドロップダウン展開（PC・ライト）',
@@ -772,9 +804,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('overlay-mobile-drawer-light', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'overlay-mobile-drawer-light',
         title: 'モバイル関係マップ＆サイドドロワー展開（スマホ 375×812・ライト）',
@@ -799,9 +831,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('quality-live-pseudonym-pc-light', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'quality-live-pseudonym-pc-light',
         title: 'ライブ仮名モード ON（ダミー実名露出ゼロ検証・PC・ライト）',
@@ -824,9 +856,9 @@ test.describe('Categories B/C/D: Unlocked Synthetic Demo Workspace & Quality', (
 
   test('quality-mobile-workspace-dark-lg', async () => {
     test.setTimeout(60_000);
-    await ensureDemoSeeded();
     await runVisualCaptureCase({
       page: sharedPage,
+      beforeSetup: ensureDemoSeededInsideCase,
       meta: {
         id: 'quality-mobile-workspace-dark-lg',
         title: 'モバイル・ワークスペース最厳条件（スマホ 375×812・ダーク・大 19px）',

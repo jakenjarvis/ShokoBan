@@ -152,7 +152,7 @@
 
 1. **着手・再開前（Compaction耐性チェックポイント・編集権限確認・SDD正本確認・単一フェーズ宣言＆統合禁止）**:
    - 新規実装・既存ファイル改修・UI 振る舞い/レイアウト変更を問わず、着手・再開前に必ず **[`docs/WORKFLOW_STATE.md`](./docs/WORKFLOW_STATE.md)** と **[`docs/norms/DOCUMENT_GOVERNANCE.md`](./docs/norms/DOCUMENT_GOVERNANCE.md)** を読み込み、現在モデル名と突き合わせて `hybrid` / `standalone`、稼働中 `active_change_doc`、および対象ファイルの承認レベル（`L0〜L4`）・フェーズ編集権限を確認する（`L1` 文書の無断編集厳禁）。
-   - 挙動または契約変更を伴う作業は **SDD＋TDD に従い必ず CHANGE 差分仕様＆UX/UI 設計仕様先行（原本直接改変・コード先行禁止）** とし、**単一の現在フェーズ（`Phase 0A / 0B / 0C・1〜3・4A / 4B / 4C・5〜11` のいずれか 1 つ）** を明示宣言し、[設計・開発原則](./docs/norms/ENGINEERING_PRINCIPLES.md)・[正本仕様書](./docs/SPECIFICATION.md)・[UX/UI正本仕様書](./docs/UX_UI_SPEC.md)・稼働中 `CHANGE.md` および対象部品の個別 IF 定義書（`docs/interfaces/*.md`）を読み込んでから着手する。進捗リスト・計画・実行で **複数フェーズを 1 ステップへ統合する行為およびフェーズの無断省略を絶対禁止** とする。
+   - 挙動または契約変更を伴う作業は **SDD＋TDD に従い必ず CHANGE 差分仕様＆UX/UI 設計仕様先行（原本直接改変・コード先行禁止）** とし、**単一の現在フェーズ（`Phase 0A / 0B / 0C・1〜3・4A / 4B / 4C・5〜11` のいずれか 1 つ）** を明示宣言し、[設計・開発原則](./docs/norms/ENGINEERING_PRINCIPLES.md)・[正本仕様書](./docs/SPECIFICATION.md)・[UX/UI正本仕様書](./docs/UX_UI_SPEC.md)・稼働中 `CHANGE.md` および対象部品の個別 IF 定義書（`docs/interfaces/*.md`）を読み込んでから着手する。進捗チェックリスト（作業ステップ）・計画・実行では、**複数フェーズを 1 ステップへ統合する行為およびフェーズの無断省略を絶対禁止** とし、何の工程を実施しているか利用者が視覚的に把握できるよう **必ずフェーズ単位（1 対 1 対応）で日本語記載** する（例：`Phase 5: Red（失敗テスト追加）`、`Phase 6: Green（実装修正）`）。
 2. **設計・実装・破壊テスト・モデル切替中（厳格な編集境界＆停止・ループ・問題種別手戻り — 権限正本は [`docs/norms/DOCUMENT_GOVERNANCE.md`](./docs/norms/DOCUMENT_GOVERNANCE.md)）**:
    - **Phase 0A（ヒアリング）**: 不具合・要望を聞き取り `docs/changes/<id>.md` ヒアリング節へ整理し、**停止ゲート⓪-A（認識合わせ）** を実施（ハイブリッド時は Helium 可・終了時に Neon 切替を任意案内）。原本仕様書・IF・コード編集禁止。
    - **Phase 0B（CHANGE仕様策定）**: 原本仕様書は触らず `docs/changes/<id>.md` に変更差分と AC を確定し、**必ず停止（承認ゲート⓪-B）** してユーザー承認を得る（仕様変更なしの純粋な内部修正時のみ「仕様変更なし」確認）。

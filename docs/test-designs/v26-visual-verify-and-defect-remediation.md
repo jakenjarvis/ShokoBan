@@ -500,3 +500,18 @@ Phase 2 再監査 Pass（11/11）済みの確定 SSOT を精査した結果、**
   - `e2e/visual-smoke.e2e.ts`: `HelpPage.tsx` の `role="tab"` に対し `getByRole('button', ...)` となっていた不一致を `getByRole('tab', { name: '暗号・セキュリティ仕様' })` へ是正。
   - `e2e/helpers/syntheticDemoSeed.ts`: 新規金庫作成直後のリカバリーキー確認モーダルで `確認して閉じる` ボタンがチェックボックス未チェック時は `disabled` である実 DOM 仕様に合わせ、チェックボックス確認後に閉じるよう是正し、主張・金銭フォームの `aria-label` セレクタを厳密一致化。
 
+---
+
+### 10.4 Phase 10 検収 NG（`commit 27304fb`）に伴う Phase 4C テスト設計是正（第 2 回差戻）
+
+`commit 27304fb`（`ShokoBan Visual Verify (Pages)` run `52950567211`）の実測 `manifest.json` 精査および実 PNG 目視確認で判明した設計・UI 欠陥を封殺するため、以下の 5 項目を Phase 4C 検証仕様へ追加する。
+
+| 追加テスト ID | 対象層 | 検証内容（期待契約） |
+| :--- | :--- | :--- |
+| **`E2E-ACC-01`** | 層 5 / `visualReportBuilder` 単体 | `VisualManifestV2` の `summary` に `expectedTotal`（定義全 28 件）・`executed`・`skipped`・`unexecuted`・`unexecutedCaseIds` を必須計上し、`status: 'pass' | 'fail' | 'skipped'` を表現可能にする。`summary.allPassed` は `expectedTotal > 0 && executed === expectedTotal && failed === 0 && skipped === 0 && unexecuted === 0` の全件完走時のみ `true` とする（11/28 のような部分実行で誤って全合格扱い・不在黙殺させない）。 |
+| **`E2E-ACC-02`** | 層 5 / `visual-smoke.e2e.ts` | `ensureDemoSeeded()` の失敗時に全 17 テストが毎回 90 秒タイムアウト（計 18 分ハング）して `manifest.json` へ 1 件も書かれず消滅する構造欠陥を廃止する。`ensureDemoSeeded()` は 1 回だけ短タイムアウト・詳細ステップ名付きで試行し、失敗時は `runVisualCaptureCase` の `try/finally` 記録境界内で `status: 'fail'`（エラー原因付き）および後続 `status: 'skipped'` を確実に `manifest.json` へ記録する。 |
+| **`A11Y-V26-02`** | 層 2 / 親コンテナ配線 | `AppShell.tsx` 横断検索ボタン（`.max-w-md`）の `ariaLabel` が可視テキスト（`ID・証拠・出来事・金額・人物を横断検索`）を含み、WCAG 2.5.3 `label-content-name-mismatch`（`serious`）が 0 件であること。 |
+| **`UI-V26-01`** | 層 2 / 空間非遮蔽 | `AppShell.tsx` にて `UiGlobalMessageDock` 表示時（`effectiveDockMode !== 'hidden' && combinedMessages.length > 0`）にメイン作業領域へ適切な上部余白（`collapsed`: `pt-[52px]` / `expanded` 1 件: `pt-[72px]` / 2 件以上: `pt-[112px]`）を確保し、`NodeGraphView` 上部の `UiCommandBar`（`+ 追加`・フィルター・作業台・ツール）が通知バナーに覆い隠されて操作不能にならないこと（`U-23` の `fixed top-[52px] z=38` 契約は維持）。 |
+| **`UI-V26-02` / `LIC-V26-01`** | 層 1・層 4 / 視認性＆ライセンス | ①`StandaloneTopBar.tsx` の `< sm` モバイル狭幅（`375px`×`19px`）でブランド名「証拠番」が「証…」へ 1 文字省略されないよう `shrink-0` ＆モバイル幅配分（余白・ボタン横パディング・アイコンサイズ）を調整しつつ `>= 44×44px`・横溢れ `0px` を維持すること。②`public/fonts/BIZUDPGothic-Regular.ttf` の SIL OFL 1.1 ライセンス全文（`public/fonts/BIZUDPGothic-OFL.txt`）を同梱し、`README.md` へ出典・SIL OFL 1.1 表記を明記すること。 |
+
+

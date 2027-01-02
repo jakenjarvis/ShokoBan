@@ -635,4 +635,194 @@ describe('CHANGE-v2.6 統合・全5親コンテナ配線・横断機械スキャ
     expect(workspaceBtnBlock).toMatch(/ariaLabel=\{`[^`]*activeCaseDisplayTitle[^`]*`\}/);
     expect(workspaceBtnBlock).toMatch(/ariaLabel=\{`[^`]*currentNavItem\?\.label[^`]*`\}/);
   });
+
+  // --------------------------------------------------------------------------
+  // Phase 5 Red (2nd Phase 10 NG Remand — commit 27304fb findings)
+  // --------------------------------------------------------------------------
+  it('[E2E-ACC-01 / E2E-ACC-02] visualReportBuilder が expectedTotal・executed・skipped・unexecuted・unexecutedCaseIds を計上し部分実行で allPassed=false となり、E2E の demo seed が記録境界内にある', () => {
+    const expectedIds = ['case-1', 'case-2', 'case-3'];
+    const partialManifest = buildVisualManifestV2(
+      [
+        {
+          id: 'case-1',
+          title: '画面1',
+          category: 'standalone',
+          route: '/',
+          viewport: { width: 1280, height: 800 },
+          theme: 'light',
+          fontSize: 'md',
+          image: 'case-1.png',
+          relativePath: 'latest/case-1.png',
+          publicUrl: null,
+          status: 'pass',
+          errors: [],
+          metrics: EMPTY_QUALITY_METRICS,
+        },
+        {
+          id: 'case-2',
+          title: '画面2',
+          category: 'workspace',
+          route: '/app',
+          viewport: { width: 1280, height: 800 },
+          theme: 'light',
+          fontSize: 'md',
+          image: '',
+          relativePath: '',
+          publicUrl: null,
+          status: 'skipped',
+          errors: ['Skipped due to earlier demo seed failure'],
+          metrics: EMPTY_QUALITY_METRICS,
+        },
+      ],
+      {
+        generatedAt: '2026-12-31T00:00:00.000Z',
+        commitSha: 'testsha',
+        runId: '1',
+        runNumber: '1',
+        repository: 'jakenjarvis/ShokoBan',
+        baseUrl: null,
+        expectedCaseIds: expectedIds,
+      },
+    );
+
+    expect(partialManifest.summary.expectedTotal).toBe(3);
+    expect(partialManifest.summary.executed).toBe(1);
+    expect(partialManifest.summary.passed).toBe(1);
+    expect(partialManifest.summary.failed).toBe(0);
+    expect(partialManifest.summary.skipped).toBe(1);
+    expect(partialManifest.summary.unexecuted).toBe(1);
+    expect(partialManifest.summary.unexecutedCaseIds).toEqual(['case-3']);
+    expect(partialManifest.summary.allPassed).toBe(false);
+
+    const html = buildVisualGalleryHtml(partialManifest);
+    expect(html).toContain('class="fail-pin"');
+    expect(html).toContain('未実行: 1件');
+    expect(html).toContain('スキップ');
+
+    // E2E harness must run demo seeding inside runVisualCaptureCase (beforeSetup), never outside
+    const e2eSrc = read('e2e/visual-smoke.e2e.ts');
+    expect(e2eSrc).not.toContain('await ensureDemoSeeded();');
+    expect(e2eSrc).toContain('beforeSetup: ensureDemoSeededInsideCase');
+  });
+
+  it('[A11Y-V26-02 / UI-V26-01 / UI-V26-02 / LIC-V26-01] 横断検索 ariaLabel 一致・UiGlobalMessageDock 非遮蔽余白・19px モバイルブランド非省略・BIZ UDPGothic SIL OFL 同梱を保証する', () => {
+    const shellSrc = read('src/components/AppShell.tsx');
+    const topBarSrc = read('src/components/pure/StandaloneTopBar.tsx');
+    const readmeSrc = read('README.md');
+
+    // 1. A11Y-V26-02: Global search button (.max-w-md) ariaLabel includes visible text
+    expect(shellSrc).not.toContain('ariaLabel="全11種エンティティを横断検索"');
+    expect(shellSrc).toContain(
+      'ariaLabel="ID・証拠・出来事・金額・人物を横断検索（全11種エンティティ）"',
+    );
+
+    // 2. UI-V26-01: AppShell reserves top padding on main column when UiGlobalMessageDock is visible
+    expect(shellSrc).toContain('messageDockOffsetClass');
+    expect(shellSrc).toContain('pt-[52px]');
+    expect(shellSrc).toContain('pt-[72px]');
+    expect(shellSrc).toContain('pt-[112px]');
+
+    // 3. UI-V26-02: StandaloneTopBar keeps compact brand title non-truncated (shrink-0) at 375px x 19px
+    expect(topBarSrc).toContain('shrink-0 whitespace-nowrap');
+    expect(topBarSrc).not.toContain(
+      '<span className="min-w-0 truncate text-sm font-bold tracking-tight text-slate-900 sm:hidden dark:text-slate-100">',
+    );
+
+    // 4. LIC-V26-01: SIL OFL 1.1 license bundled and attributed in README
+    const oflPath = path.join(process.cwd(), 'public/fonts/BIZUDPGothic-OFL.txt');
+    expect(fs.existsSync(oflPath)).toBe(true);
+    const oflText = fs.readFileSync(oflPath, 'utf8');
+    expect(oflText).toContain('SIL OPEN FONT LICENSE');
+    expect(readmeSrc).toContain('BIZ UDPGothic');
+    expect(readmeSrc).toContain('SIL OFL 1.1');
+  });
+
+  // --------------------------------------------------------------------------
+  // Phase 7 White-Box Falsification (2nd Remand — WB-V26-12)
+  // --------------------------------------------------------------------------
+  it('[White-Box Falsification] WB-V26-12: visualReportBuilder の0件/全28件Pass/未知ID混入境界と、全 UiDropdownMenu の label-content-name-mismatch ゼロを機械保証する', () => {
+    const makePass = (id: string): VisualCaseRecordV2 => ({
+      id,
+      title: `画面 ${id}`,
+      category: 'standalone',
+      route: '/',
+      viewport: { width: 1280, height: 800 },
+      theme: 'light',
+      fontSize: 'md',
+      image: `${id}.png`,
+      relativePath: `latest/${id}.png`,
+      publicUrl: null,
+      status: 'pass',
+      errors: [],
+      metrics: EMPTY_QUALITY_METRICS,
+    });
+    const baseMeta = {
+      generatedAt: '2026-12-31T00:00:00.000Z',
+      commitSha: 'testsha',
+      runId: '2',
+      runNumber: '2',
+      repository: 'jakenjarvis/ShokoBan',
+      baseUrl: null,
+    };
+
+    // 1. Zero records vs 3 expected -> unexecuted=3, allPassed=false
+    const zeroManifest = buildVisualManifestV2([], {
+      ...baseMeta,
+      expectedCaseIds: ['a', 'b', 'c'],
+    });
+    expect(zeroManifest.summary.expectedTotal).toBe(3);
+    expect(zeroManifest.summary.executed).toBe(0);
+    expect(zeroManifest.summary.unexecuted).toBe(3);
+    expect(zeroManifest.summary.allPassed).toBe(false);
+    expect(buildVisualGalleryHtml(zeroManifest)).toContain('class="fail-pin"');
+
+    // 2. Spoofed extra unknown ID cannot satisfy missing expected ID
+    const spoofManifest = buildVisualManifestV2([makePass('a'), makePass('b'), makePass('extra')], {
+      ...baseMeta,
+      expectedCaseIds: ['a', 'b', 'c'],
+    });
+    expect(spoofManifest.summary.unexecuted).toBe(1);
+    expect(spoofManifest.summary.unexecutedCaseIds).toEqual(['c']);
+    expect(spoofManifest.summary.allPassed).toBe(false);
+
+    // 3. Exact 3/3 pass -> allPassed=true and ok-band rendered
+    const fullManifest = buildVisualManifestV2([makePass('a'), makePass('b'), makePass('c')], {
+      ...baseMeta,
+      expectedCaseIds: ['a', 'b', 'c'],
+    });
+    expect(fullManifest.summary.expectedTotal).toBe(3);
+    expect(fullManifest.summary.executed).toBe(3);
+    expect(fullManifest.summary.unexecuted).toBe(0);
+    expect(fullManifest.summary.allPassed).toBe(true);
+    const okHtml = buildVisualGalleryHtml(fullManifest);
+    expect(okHtml).toContain('class="ok-band"');
+    expect(okHtml).not.toContain('class="fail-pin"');
+
+    // 4. Exhaustive scan of src/components/**/*.tsx: zero UiDropdownMenu label-content-name-mismatch
+    const walkTsx = (dir: string): string[] => {
+      const out: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory() && entry.name !== '__tests__') {
+          out.push(...walkTsx(full));
+        } else if (entry.isFile() && full.endsWith('.tsx')) {
+          out.push(full);
+        }
+      }
+      return out;
+    };
+    const mismatches: string[] = [];
+    for (const filePath of walkTsx(path.join(process.cwd(), 'src/components'))) {
+      const src = fs.readFileSync(filePath, 'utf8');
+      for (const match of src.matchAll(/<UiDropdownMenu[\s\S]*?\/>/g)) {
+        const block = match[0];
+        const lbl = block.match(/triggerLabel="([^"]+)"/)?.[1];
+        const aria = block.match(/triggerAriaLabel="([^"]+)"/)?.[1];
+        if (lbl && aria && !aria.includes(lbl)) {
+          mismatches.push(`${path.relative(process.cwd(), filePath)}: ${lbl} !⊂ ${aria}`);
+        }
+      }
+    }
+    expect(mismatches).toEqual([]);
+  });
 });

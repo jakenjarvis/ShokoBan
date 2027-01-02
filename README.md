@@ -93,6 +93,7 @@ npm run dev           # Express + Vite 開発サーバー起動 (http://localhos
 - [要件・機能実現チェックリスト（docs/REQUIREMENTS_CHECKLIST.md）](./docs/REQUIREMENTS_CHECKLIST.md)
 - [AI 遵守規約・憲法目次（AGENTS.md）](./AGENTS.md)
 - [ライセンス（MIT / LICENSE）](./LICENSE)
+- 同梱日本語フォント: **BIZ UDPGothic**（Morisawa / Google Fonts, [SIL OFL 1.1 / public/fonts/BIZUDPGothic-OFL.txt](./public/fonts/BIZUDPGothic-OFL.txt)）— 画面表示・オフライン PDF 出力・テストで同一書体を統一使用
 
 ---
 
