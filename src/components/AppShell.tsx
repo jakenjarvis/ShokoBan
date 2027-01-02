@@ -623,8 +623,8 @@ export const AppShell: React.FC<AppShellProps> = ({
       : effectiveDockMode === 'collapsed'
         ? 'pt-[52px]'
         : combinedMessages.length === 1
-          ? 'pt-[72px]'
-          : 'pt-[112px]';
+          ? 'pt-[124px] md:pt-[72px]'
+          : 'pt-[128px] md:pt-[112px]';
 
   const handleDismissMessage = useCallback(
     (messageId: string) => {

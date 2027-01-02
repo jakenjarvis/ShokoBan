@@ -142,6 +142,20 @@ export async function collectAndEvaluateQualityMetrics(
           }
         }
       }
+      // M-01 (2b): Crushed canvas node cards (e.g. max-w-full collapsing inside 0-width absolute transform layer)
+      for (const card of Array.from(document.querySelectorAll('article[data-canvas-node="true"]'))) {
+        if (!isVisible(card)) continue;
+        const layoutWidth =
+          card instanceof HTMLElement ? card.offsetWidth : card.getBoundingClientRect().width;
+        if (layoutWidth < 100) {
+          clippedElementCount += 1;
+          if (clippedSamples.length < 10) {
+            clippedSamples.push(
+              `${describeElement(card)} crushed-width=${Math.round(layoutWidth)}<100`,
+            );
+          }
+        }
+      }
 
       // M-01 (3): Overlapping visible interactive controls inside header / nav / toolbar
       const overlappingPairs: string[] = [];

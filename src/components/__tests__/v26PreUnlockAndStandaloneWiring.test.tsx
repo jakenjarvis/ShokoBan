@@ -1399,4 +1399,190 @@ describe('CHANGE-v2.6 統合・全5親コンテナ配線・横断機械スキャ
       expect(src, `${rel} contains empty catch {}`).not.toMatch(/catch\s*(?:\([^)]*\))?\s*\{\s*\}/);
     }
   });
+
+  // --------------------------------------------------------------------------
+  // Phase 5 Red (7th Phase 10 NG Remand — commit e5510b5 28/28 real-PNG audit)
+  // --------------------------------------------------------------------------
+  it('[UI-V26-04] 関係マップのノードカードが max-w-full で幅潰れしないこと、モバイル通知ドックが flex-wrap で折り返し上部余白を確保することを保証する', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { CanvasNodeCardAndOnNodeMenu } = await import('../pure/CanvasNodeCardAndOnNodeMenu');
+    const { UiGlobalMessageDock } = await import('../primitives/UiGlobalMessageDock');
+
+    // 1. CanvasNodeCardAndOnNodeMenu outer <article> must NOT carry max-w-full (which collapses width to 0px inside absolute 0-width transform layer)
+    const cardHtml = renderToStaticMarkup(
+      <CanvasNodeCardAndOnNodeMenu
+        node={{
+          nodeId: 'N-1',
+          refId: 'EVT-001',
+          kind: 'fact',
+          kindLabel: '出来事',
+          title: '退去立会い合意',
+          summaryText: '詳細メモ',
+          dateLabel: '2026-04-01',
+          x: 40,
+          y: 80,
+          widthPx: 260,
+          isSelected: false,
+          isHighlighted: false,
+          isDimmed: false,
+          isMissingBacking: false,
+          involvedActors: [],
+          connectionCount: 0,
+          unresolvedFlagCount: 0,
+        }}
+        activeUtilityWindowKinds={[]}
+        onSelectNode={() => undefined}
+        onDoubleClickNode={() => undefined}
+        onLaunchUtilityWindow={() => undefined}
+        onClickActorBadge={() => undefined}
+      />,
+    );
+    const articleTagMatch = cardHtml.match(/<article\b[^>]*>/);
+    expect(articleTagMatch).not.toBeNull();
+    expect(articleTagMatch?.[0]).toContain('width:260px');
+    expect(articleTagMatch?.[0]).not.toContain('max-w-full');
+
+    // 2. UiGlobalMessageDock expanded message row must allow flex-wrap with readable minimum text width so 375px x 19px never squeezes text to 1-char column
+    const dockHtml = renderToStaticMarkup(
+      <UiGlobalMessageDock
+        messages={[
+          {
+            id: 'pii-1',
+            tone: 'warn',
+            text: '残存PII警告: 仮名辞書未登録の個人情報パターンを 2 件検出しました（種別: postal-code）。',
+            actionLabel: '仮名ルール横断管理へ追加',
+            onAction: () => undefined,
+            dismissible: false,
+          },
+        ]}
+        mode="expanded"
+        onChangeMode={() => undefined}
+        onDismissMessage={() => undefined}
+        onDismissAll={() => undefined}
+        sidebarInsetPx={0}
+      />,
+    );
+    expect(dockHtml).toContain('flex min-h-[44px] flex-wrap items-center justify-between');
+    expect(dockHtml).toContain('min-w-[160px]');
+
+    // 3. AppShell messageDockOffsetClass must reserve mobile-safe top padding when expanded (preventing overlap over UiCommandBar at 375x812 19px)
+    const shellSrc = read('src/components/AppShell.tsx');
+    expect(shellSrc).toContain('pt-[124px] md:pt-[72px]');
+    expect(shellSrc).toContain('pt-[128px] md:pt-[112px]');
+
+    // 4. qualityMetrics.ts must flag crushed canvas node cards (< 100px width) as M-01 defect
+    const qmSrc = read('e2e/helpers/qualityMetrics.ts');
+    expect(qmSrc).toContain('article[data-canvas-node="true"]');
+  });
+
+  // --------------------------------------------------------------------------
+  // Phase 7 White-Box Falsification (7th Remand — Canvas Node Width & Mobile Dock Boundaries)
+  // --------------------------------------------------------------------------
+  it('[WB-V26-17] ノードカード境界幅(180/260/420px)・内側折り返し保護・通知ドック各モード/複数件/XSS無害化・E2E offsetWidth 非ズーム依存計測を敵対的に検証する', async () => {
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const { CanvasNodeCardAndOnNodeMenu } = await import('../pure/CanvasNodeCardAndOnNodeMenu');
+    const { UiGlobalMessageDock } = await import('../primitives/UiGlobalMessageDock');
+
+    // 1. CanvasNodeCardAndOnNodeMenu boundary widths: outer <article> never carries max-w-full, while inner title retains overflow-hidden + [overflow-wrap:anywhere]
+    for (const widthPx of [180, 260, 420]) {
+      const html = renderToStaticMarkup(
+        <CanvasNodeCardAndOnNodeMenu
+          node={{
+            nodeId: `N-${widthPx}`,
+            refId: 'EVT-999',
+            kind: 'fact',
+            kindLabel: '出来事',
+            title: '超長文連続無空白テストタイトルABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
+            summaryText: '詳細説明テキスト',
+            dateLabel: '2026-05-01',
+            x: 120,
+            y: 240,
+            widthPx,
+            isSelected: widthPx === 260,
+            isHighlighted: widthPx === 420,
+            isDimmed: false,
+            isMissingBacking: true,
+            involvedActors: [{ actorId: 'ACT-1', displayName: '当事者A' }],
+            connectionCount: 3,
+            unresolvedFlagCount: 1,
+          }}
+          activeUtilityWindowKinds={['node-detail']}
+          onSelectNode={() => undefined}
+          onDoubleClickNode={() => undefined}
+          onLaunchUtilityWindow={() => undefined}
+          onClickActorBadge={() => undefined}
+        />,
+      );
+      const articleTag = html.match(/<article\b[^>]*>/)?.[0] ?? '';
+      expect(articleTag, `width=${widthPx}`).toContain(`width:${widthPx}px`);
+      expect(articleTag, `width=${widthPx}`).not.toContain('max-w-full');
+      expect(html, `width=${widthPx}`).toContain('overflow-hidden');
+      expect(html, `width=${widthPx}`).toContain('[overflow-wrap:anywhere]');
+    }
+
+    // 2. UiGlobalMessageDock expanded multi-message + long CTA + XSS payload keeps flex-wrap, min-w-[160px], max-h-[108px], overflow-y-auto, and escapes HTML
+    const multiExpandedHtml = renderToStaticMarkup(
+      <UiGlobalMessageDock
+        messages={[
+          {
+            id: 'm1',
+            tone: 'warn',
+            text: '<script>alert(1)</script>残存PII警告テスト',
+            actionLabel: '仮名ルール横断管理へ追加（長ラベル確認）',
+            onAction: () => undefined,
+            dismissible: true,
+          },
+          {
+            id: 'm2',
+            tone: 'error',
+            text: '同期エラー詳細',
+            dismissible: true,
+          },
+        ]}
+        mode="expanded"
+        onChangeMode={() => undefined}
+        onDismissMessage={() => undefined}
+        onDismissAll={() => undefined}
+        sidebarInsetPx={Number.NaN}
+      />,
+    );
+    expect(multiExpandedHtml).toContain('max-h-[108px]');
+    expect(multiExpandedHtml).toContain('overflow-y-auto');
+    expect(multiExpandedHtml).toContain('flex-wrap');
+    expect(multiExpandedHtml).toContain('min-w-[160px]');
+    expect(multiExpandedHtml).toContain('left:0px');
+    expect(multiExpandedHtml).toContain('すべて閉じる');
+    expect(multiExpandedHtml).not.toContain('<script>alert(1)</script>');
+    expect(multiExpandedHtml).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+
+    // 3. Collapsed mode keeps single-line truncate and hidden/empty returns empty markup
+    const collapsedHtml = renderToStaticMarkup(
+      <UiGlobalMessageDock
+        messages={[{ id: 'c1', tone: 'info', text: '折りたたみ表示', dismissible: false }]}
+        mode="collapsed"
+        onChangeMode={() => undefined}
+        onDismissMessage={() => undefined}
+        onDismissAll={() => undefined}
+        sidebarInsetPx={240}
+      />,
+    );
+    expect(collapsedHtml).toContain('truncate');
+    expect(collapsedHtml).toContain('left:240px');
+
+    const hiddenHtml = renderToStaticMarkup(
+      <UiGlobalMessageDock
+        messages={[{ id: 'h1', tone: 'info', text: '非表示', dismissible: false }]}
+        mode="hidden"
+        onChangeMode={() => undefined}
+        onDismissMessage={() => undefined}
+        onDismissAll={() => undefined}
+        sidebarInsetPx={0}
+      />,
+    );
+    expect(hiddenHtml).toBe('');
+
+    // 4. E2E crushed node card guard measures unscaled offsetWidth (immune to canvas zoom-out)
+    const qmSrc = read('e2e/helpers/qualityMetrics.ts');
+    expect(qmSrc).toContain('card.offsetWidth');
+  });
 });

@@ -69,12 +69,12 @@ export function UiGlobalMessageDock({
   sidebarInsetPx,
   testId,
 }: UiGlobalMessageDockProps): JSX.Element | null {
-  if (mode === 'hidden' || messages.length === 0) {
+  const latest: UiGlobalMessageItem | undefined = messages[0];
+  if (mode === 'hidden' || !latest) {
     return null;
   }
 
   const safeInsetPx = Number.isFinite(sidebarInsetPx) ? Math.max(0, Math.round(sidebarInsetPx)) : 0;
-  const latest: UiGlobalMessageItem = messages[0]!;
   const hasDismissible = messages.some((item) => item.dismissible);
 
   if (mode === 'collapsed') {
@@ -141,15 +141,15 @@ export function UiGlobalMessageDock({
             <div
               key={item.id}
               className={[
-                'flex min-h-[44px] items-center justify-between gap-2 rounded border px-2.5 py-1 text-xs',
+                'flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded border px-2.5 py-1.5 text-xs',
                 TONE_ROW_CLASS_MAP[item.tone],
               ].join(' ')}
             >
-              <div className="flex min-w-0 flex-1 items-center gap-2">
+              <div className="flex min-w-[160px] flex-1 items-start gap-2">
                 {renderToneIcon(item.tone)}
                 <p className="min-w-0 flex-1 leading-snug [overflow-wrap:anywhere]">{item.text}</p>
               </div>
-              <div className="flex shrink-0 items-center gap-1">
+              <div className="flex shrink-0 flex-wrap items-center gap-1">
                 {item.actionLabel && item.onAction ? (
                   <UiButton variant="secondary" size="sm" onClick={item.onAction}>
                     {item.actionLabel}

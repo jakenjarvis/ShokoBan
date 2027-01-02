@@ -39,7 +39,7 @@ export function CanvasNodeCardAndOnNodeMenu({
           onSelectNode(node.nodeId);
         }
       }}
-      className="absolute min-w-0 max-w-full"
+      className="absolute min-w-0"
     >
       <UiSurfaceCard
         padding="sm"
